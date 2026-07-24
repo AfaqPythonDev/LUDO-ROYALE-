@@ -93,7 +93,7 @@ class _GameScreenState extends State<GameScreen> {
     }
 
     if (player == null) {
-      return const SizedBox(width: 130, height: 48);
+      return const SizedBox(width: 154, height: 54);
     }
 
     final bool isActiveTurn = controller.currentPlayer.color == color;
@@ -113,7 +113,7 @@ class _GameScreenState extends State<GameScreen> {
           playerColor: color,
           isRollable: isRollable,
           isRolling: isRolling,
-          size: 52.0,
+          size: 42.0,
           onTap: () => controller.rollDice(),
         ),
       );
@@ -239,26 +239,7 @@ class _GameScreenState extends State<GameScreen> {
                       ),
                     ),
 
-                    // Toast Notification Overlay
-                    if (controller.toastMessage != null)
-                      Container(
-                        margin: const EdgeInsets.symmetric(vertical: 4),
-                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: AppTheme.surfaceLight,
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: AppTheme.accent, width: 1.5),
-                          boxShadow: AppTheme.goldGlow,
-                        ),
-                        child: Text(
-                          controller.toastMessage!,
-                          style: const TextStyle(
-                            color: AppTheme.accent,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 13,
-                          ),
-                        ),
-                      ),
+                    const SizedBox(height: 6),
 
                     // Centered Square 15x15 Ludo Board
                     Center(
@@ -328,6 +309,8 @@ class _GameScreenState extends State<GameScreen> {
                       ),
                     ),
 
+                    const SizedBox(height: 6),
+
                     // Bottom Player Row: Blue (Bottom-Left) & Yellow (Bottom-Right)
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 6.0),
@@ -341,36 +324,6 @@ class _GameScreenState extends State<GameScreen> {
                     ),
 
                     const Spacer(),
-
-                    // Turn Action Prompt Bar at Bottom
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 16.0, top: 4.0),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 300),
-                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-                        decoration: BoxDecoration(
-                          color: AppTheme.surface.withOpacity(0.9),
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
-                            color: AppTheme.getPlayerColor(currentPlayer.color).withOpacity(0.5),
-                            width: 1.5,
-                          ),
-                        ),
-                        child: Text(
-                          controller.phase == GamePhase.waitingRoll
-                              ? (currentPlayer.isComputer ? "BOT IS THINKING..." : "TAP YOUR DICE TO ROLL!")
-                              : (controller.phase == GamePhase.waitingMove
-                                  ? (currentPlayer.isComputer ? "BOT MOVING TOKEN..." : "SELECT TOKEN TO MOVE")
-                                  : "ROYALE LUDO"),
-                          style: TextStyle(
-                            color: AppTheme.getPlayerColor(currentPlayer.color),
-                            fontSize: 13,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 1.2,
-                          ),
-                        ),
-                      ),
-                    ),
                   ],
                 ),
               ),
