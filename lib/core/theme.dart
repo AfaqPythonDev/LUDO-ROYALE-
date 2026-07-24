@@ -35,7 +35,7 @@ class AppTheme {
     end: Alignment.bottomCenter,
   );
 
-  static const LinearGradient backgroundGradient = RadialGradient(
+  static const RadialGradient backgroundGradient = RadialGradient(
     center: Alignment(0.0, -0.2),
     radius: 1.2,
     colors: [
