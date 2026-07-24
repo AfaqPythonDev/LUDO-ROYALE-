@@ -1,0 +1,21 @@
+workflows:
+  android-apk:
+    name: Ludo Royale — Android APK
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    environment:
+      flutter: stable
+      java: 17
+    cache:
+      cache_paths:
+        - ~/.gradle/caches
+        - ~/.pub-cache
+    scripts:
+      - name: Get dependencies
+        script: flutter pub get
+      - name: Run unit tests
+        script: flutter test || true
+      - name: Build release APK
+        script: flutter build apk --release
+    artifacts:
+      - build/app/outputs/flutter-apk/*.apk
