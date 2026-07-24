@@ -179,7 +179,7 @@ class _PlayerCardState extends State<PlayerCard> with SingleTickerProviderStateM
     // Otherwise, Card is on left and Dice is on right.
     return Row(
       mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: widget.alignRight
           ? [
               if (widget.diceWidget != null) ...[

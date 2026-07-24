@@ -19,6 +19,10 @@ class AppTheme {
   static const Color playerYellow = Color(0xFFF1C40F);
   static const Color playerBlue = Color(0xFF3498DB);
 
+  static const Color boardCell = Color(0xFFF4F1E8);
+  static const Color safeCell = Color(0xFFE8E2D0);
+  static const Color success = Color(0xFF2ECC71);
+
   static LinearGradient getPlayerGradient(PlayerColor color) {
     switch (color) {
       case PlayerColor.red:
