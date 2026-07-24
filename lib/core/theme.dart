@@ -19,10 +19,34 @@ class AppTheme {
   static const Color playerYellow = Color(0xFFF1C40F);
   static const Color playerBlue = Color(0xFF3498DB);
 
-  static const Color boardCell = Color(0xFFF4F1E8);
-  static const Color safeCell = Color(0xFFE8E2D0);
-
-  static const Color success = Color(0xFF2ECC71);
+  static LinearGradient getPlayerGradient(PlayerColor color) {
+    switch (color) {
+      case PlayerColor.red:
+        return const LinearGradient(
+          colors: [Color(0xFFFF5252), Color(0xFFE94560), Color(0xFF9E1B32)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        );
+      case PlayerColor.green:
+        return const LinearGradient(
+          colors: [Color(0xFF2ECC71), Color(0xFF27AE60), Color(0xFF145A32)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        );
+      case PlayerColor.yellow:
+        return const LinearGradient(
+          colors: [Color(0xFFFFD54F), Color(0xFFF1C40F), Color(0xFFB7950B)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        );
+      case PlayerColor.blue:
+        return const LinearGradient(
+          colors: [Color(0xFF4FC3F7), Color(0xFF3498DB), Color(0xFF1B4F72)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        );
+    }
+  }
 
   // Gradients
   static const LinearGradient goldGradient = LinearGradient(

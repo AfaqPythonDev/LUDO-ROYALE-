@@ -6,6 +6,7 @@ import '../core/theme.dart';
 import '../logic/board_path.dart';
 import '../logic/game_controller.dart';
 import '../models/enums.dart';
+import '../models/player.dart';
 import '../models/token.dart';
 import '../widgets/board_painter.dart';
 import '../widgets/dice_widget.dart';
@@ -82,6 +83,53 @@ class _GameScreenState extends State<GameScreen> {
     );
   }
 
+  Widget _buildCornerSlot(GameController controller, PlayerColor color, {required bool alignRight}) {
+    PlayerModel? player;
+    for (final p in controller.players) {
+      if (p.color == color) {
+        player = p;
+        break;
+      }
+    }
+
+    if (player == null) {
+      return const SizedBox(width: 130, height: 48);
+    }
+
+    final bool isActiveTurn = controller.currentPlayer.color == color;
+    final int finishedTokens = controller.tokens.where((t) => t.playerColor == color && t.isFinished).length;
+
+    final bool isRollable = controller.phase == GamePhase.waitingRoll && !controller.currentPlayer.isComputer;
+    final bool isRolling = controller.phase == GamePhase.rolling;
+
+    Widget? diceWidget;
+    if (isActiveTurn) {
+      diceWidget = AnimatedSwitcher(
+        duration: const Duration(milliseconds: 250),
+        transitionBuilder: (child, anim) => ScaleTransition(scale: anim, child: child),
+        child: DiceWidget(
+          key: ValueKey("dice_${color.name}_${controller.diceValue}_${isRollable}_$isRolling"),
+          value: controller.diceValue,
+          playerColor: color,
+          isRollable: isRollable,
+          isRolling: isRolling,
+          size: 52.0,
+          onTap: () => controller.rollDice(),
+        ),
+      );
+    }
+
+    return PlayerCard(
+      playerName: player.name,
+      playerColor: color,
+      isAI: player.isComputer,
+      isActiveTurn: isActiveTurn,
+      finishedTokens: finishedTokens,
+      diceWidget: diceWidget,
+      alignRight: alignRight,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Consumer<GameController>(
@@ -127,31 +175,45 @@ class _GameScreenState extends State<GameScreen> {
               child: SafeArea(
                 child: Column(
                   children: [
-                    // Top Bar: Pause (Left), Turn Banner (Center), Sound Toggle (Right)
+                    // Top Bar Header: Pause (Left), Royale Title (Center), Sound Toggle (Right)
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          // Pause Button
                           IconButton(
-                            icon: const Icon(Icons.pause_circle_filled_rounded, color: AppTheme.accent, size: 36),
+                            icon: const Icon(Icons.pause_circle_filled_rounded, color: AppTheme.accent, size: 34),
                             onPressed: _openPauseDialog,
                           ),
-
-                          // Active Player Turn Banner
-                          PlayerBanner(
-                            playerName: currentPlayer.name,
-                            playerColor: currentPlayer.color,
-                            isAI: currentPlayer.isComputer,
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: AppTheme.surface.withOpacity(0.9),
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(color: AppTheme.accent.withOpacity(0.4), width: 1.5),
+                              boxShadow: AppTheme.goldGlow,
+                            ),
+                            child: const Row(
+                              children: [
+                                Icon(Icons.military_tech_rounded, color: AppTheme.accent, size: 20),
+                                SizedBox(width: 6),
+                                Text(
+                                  "LUDO ROYALE",
+                                  style: TextStyle(
+                                    color: AppTheme.accent,
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 16,
+                                    letterSpacing: 1.5,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-
-                          // Sound Toggle Button
                           IconButton(
                             icon: Icon(
                               AppPrefs.soundEnabled ? Icons.volume_up_rounded : Icons.volume_off_rounded,
                               color: AppTheme.accent,
-                              size: 32,
+                              size: 30,
                             ),
                             onPressed: () {
                               setState(() {
@@ -165,11 +227,23 @@ class _GameScreenState extends State<GameScreen> {
 
                     const Spacer(),
 
+                    // Top Player Row: Red (Top-Left) & Green (Top-Right)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 6.0),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          _buildCornerSlot(controller, PlayerColor.red, alignRight: false),
+                          _buildCornerSlot(controller, PlayerColor.green, alignRight: true),
+                        ],
+                      ),
+                    ),
+
                     // Toast Notification Overlay
                     if (controller.toastMessage != null)
                       Container(
-                        margin: const EdgeInsets.only(bottom: 12),
-                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                        margin: const EdgeInsets.symmetric(vertical: 4),
+                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
                         decoration: BoxDecoration(
                           color: AppTheme.surfaceLight,
                           borderRadius: BorderRadius.circular(20),
@@ -181,7 +255,7 @@ class _GameScreenState extends State<GameScreen> {
                           style: const TextStyle(
                             color: AppTheme.accent,
                             fontWeight: FontWeight.bold,
-                            fontSize: 14,
+                            fontSize: 13,
                           ),
                         ),
                       ),
@@ -254,35 +328,47 @@ class _GameScreenState extends State<GameScreen> {
                       ),
                     ),
 
+                    // Bottom Player Row: Blue (Bottom-Left) & Yellow (Bottom-Right)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 6.0),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          _buildCornerSlot(controller, PlayerColor.blue, alignRight: false),
+                          _buildCornerSlot(controller, PlayerColor.yellow, alignRight: true),
+                        ],
+                      ),
+                    ),
+
                     const Spacer(),
 
-                    // Dice Section at Bottom
+                    // Turn Action Prompt Bar at Bottom
                     Padding(
-                      padding: const EdgeInsets.only(bottom: 24.0),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          DiceWidget(
-                            value: controller.diceValue,
-                            playerColor: currentPlayer.color,
-                            isRollable: controller.phase == GamePhase.waitingRoll &&
-                                !currentPlayer.isComputer,
-                            isRolling: controller.phase == GamePhase.rolling,
-                            onTap: () => controller.rollDice(),
+                      padding: const EdgeInsets.only(bottom: 16.0, top: 4.0),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 300),
+                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: AppTheme.surface.withOpacity(0.9),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: AppTheme.getPlayerColor(currentPlayer.color).withOpacity(0.5),
+                            width: 1.5,
                           ),
-                          const SizedBox(height: 8),
-                          Text(
-                            controller.phase == GamePhase.waitingRoll
-                                ? (currentPlayer.isComputer ? "BOT IS THINKING..." : "TAP DICE TO ROLL!")
-                                : (controller.phase == GamePhase.waitingMove ? "SELECT TOKEN TO MOVE" : ""),
-                            style: const TextStyle(
-                              color: AppTheme.textSecondary,
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: 1,
-                            ),
+                        ),
+                        child: Text(
+                          controller.phase == GamePhase.waitingRoll
+                              ? (currentPlayer.isComputer ? "BOT IS THINKING..." : "TAP YOUR DICE TO ROLL!")
+                              : (controller.phase == GamePhase.waitingMove
+                                  ? (currentPlayer.isComputer ? "BOT MOVING TOKEN..." : "SELECT TOKEN TO MOVE")
+                                  : "ROYALE LUDO"),
+                          style: TextStyle(
+                            color: AppTheme.getPlayerColor(currentPlayer.color),
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: 1.2,
                           ),
-                        ],
+                        ),
                       ),
                     ),
                   ],
