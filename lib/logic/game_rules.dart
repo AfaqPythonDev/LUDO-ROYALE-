@@ -219,30 +219,6 @@ class GameRules {
     final rulesConfig = config ?? GameRulesConfig();
     final playerTokens = allTokens.where((t) => t.playerColor == player.color).toList();
 
-    // Check for stale blocks owned by this player
-    List<TokenModel> staleBlockTokens = [];
-    if (blockTurnTracker != null && rulesConfig.maxConsecutiveTurnsOnOneSquare > 0) {
-      final Map<int, List<TokenModel>> ownTrackStacks = {};
-      for (final t in playerTokens) {
-        if (t.isPath) {
-          int gIndex = BoardPath.getGlobalPathIndex(t.playerColor, t.stepCount);
-          ownTrackStacks.putIfAbsent(gIndex, () => []).add(t);
-        }
-      }
-
-      for (final entry in ownTrackStacks.entries) {
-        int gIndex = entry.key;
-        List<TokenModel> stack = entry.value;
-        if (stack.length >= rulesConfig.blockMinTokens) {
-          String key = "${player.color.name}_$gIndex";
-          int turns = blockTurnTracker[key] ?? 0;
-          if (turns >= rulesConfig.maxConsecutiveTurnsOnOneSquare) {
-            staleBlockTokens.addAll(stack);
-          }
-        }
-      }
-    }
-
     final List<TokenModel> validTokens = [];
     for (final token in playerTokens) {
       final res = validateMove(
@@ -253,14 +229,6 @@ class GameRules {
       );
       if (res.isLegal) {
         validTokens.add(token);
-      }
-    }
-
-    // Anti-stalemate enforcement: force moving out of a stale block if legal move exists for it
-    if (staleBlockTokens.isNotEmpty) {
-      final staleMovable = validTokens.where((t) => staleBlockTokens.any((st) => st.id == t.id)).toList();
-      if (staleMovable.isNotEmpty) {
-        return staleMovable;
       }
     }
 

@@ -426,26 +426,22 @@ void main() {
       expect(moves.isEmpty, isTrue);
     });
 
-    test('13. Anti-stalemate block breaking', () {
+    test('13. Player can freely select any legal token when stacked tokens exist', () {
       final redBlock1 = TokenModel(id: 0, playerColor: PlayerColor.red, tokenIndex: 0, state: TokenState.path, stepCount: 11); // global 10
       final redBlock2 = TokenModel(id: 1, playerColor: PlayerColor.red, tokenIndex: 1, state: TokenState.path, stepCount: 11);
       final redOther = TokenModel(id: 2, playerColor: PlayerColor.red, tokenIndex: 2, state: TokenState.path, stepCount: 20);
-
-      final Map<String, int> tracker = {
-        "red_10": 8, // Sat on global 10 for 8 turns!
-      };
 
       final moves = GameRules.getLegalMoves(
         player: playerRed,
         diceValue: 2,
         allTokens: [redBlock1, redBlock2, redOther],
         config: config,
-        blockTurnTracker: tracker,
       );
 
-      // Must force moving a token out of the stale block (redBlock1 or redBlock2)
-      expect(moves.any((t) => t.id == redBlock1.id || t.id == redBlock2.id), isTrue);
-      expect(moves.any((t) => t.id == redOther.id), isFalse);
+      // Player must be able to move any of their legal tokens (both stacked and non-stacked)
+      expect(moves.any((t) => t.id == redBlock1.id), isTrue);
+      expect(moves.any((t) => t.id == redBlock2.id), isTrue);
+      expect(moves.any((t) => t.id == redOther.id), isTrue);
     });
 
     test('14. Six breaks through block flag', () {
