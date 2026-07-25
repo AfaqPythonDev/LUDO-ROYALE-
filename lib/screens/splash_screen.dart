@@ -79,7 +79,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              // Gold Rotating Dice Icon
+              // Royal App Logo Icon
               AnimatedBuilder(
                 animation: _controller,
                 builder: (context, child) {
@@ -88,17 +88,16 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                     child: Transform.rotate(
                       angle: _diceRotation.value,
                       child: Container(
-                        padding: const EdgeInsets.all(24),
+                        width: 140,
+                        height: 140,
                         decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: AppTheme.surface,
+                          borderRadius: BorderRadius.circular(32),
                           boxShadow: AppTheme.goldGlow,
                           border: Border.all(color: AppTheme.accent, width: 3),
-                        ),
-                        child: const Icon(
-                          Icons.casino,
-                          size: 72,
-                          color: AppTheme.accent,
+                          image: const DecorationImage(
+                            image: AssetImage('assets/images/app_logo.png'),
+                            fit: BoxFit.cover,
+                          ),
                         ),
                       ),
                     ),

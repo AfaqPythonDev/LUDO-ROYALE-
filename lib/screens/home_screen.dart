@@ -110,14 +110,17 @@ class _HomeScreenState extends State<HomeScreen> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Container(
-                          padding: const EdgeInsets.all(12),
+                          width: 54,
+                          height: 54,
                           decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: AppTheme.surface,
+                            borderRadius: BorderRadius.circular(14),
                             border: Border.all(color: AppTheme.accent, width: 2),
                             boxShadow: AppTheme.goldGlow,
+                            image: const DecorationImage(
+                              image: AssetImage('assets/images/app_logo.png'),
+                              fit: BoxFit.cover,
+                            ),
                           ),
-                          child: const Icon(Icons.casino, color: AppTheme.accent, size: 36),
                         ),
                         const SizedBox(width: 16),
                         ShaderMask(
