@@ -359,8 +359,19 @@ class _GameScreenState extends State<GameScreen> {
                               painter: BoardPainter(activeColors: activeColors),
                             ),
 
+                            // Compute legal moves for current player to highlight only truly movable tokens
+                            final List<TokenModel> legalMoves =
+                                (controller.phase == GamePhase.waitingMove && !currentPlayer.isComputer)
+                                    ? GameRules.getLegalMoves(
+                                        player: currentPlayer,
+                                        diceValue: controller.diceValue,
+                                        allTokens: controller.tokens,
+                                        config: controller.rulesConfig,
+                                      )
+                                    : const [];
+
                             // Render Stationary Tokens (stable positions, no shuffling when opponent passes)
-                            ...stationaryCellMap.entries.expand((entry) {
+                            return stationaryCellMap.entries.expand((entry) {
                               final cell = entry.key;
                               final tokensOnCell = entry.value;
 
@@ -382,7 +393,8 @@ class _GameScreenState extends State<GameScreen> {
 
                                 final bool isMovable = controller.phase == GamePhase.waitingMove &&
                                     token.playerColor == currentPlayer.color &&
-                                    !currentPlayer.isComputer;
+                                    !currentPlayer.isComputer &&
+                                    legalMoves.any((m) => m.id == token.id);
 
                                 renderSpecs.add(_TokenRenderSpec(
                                   token: token,
