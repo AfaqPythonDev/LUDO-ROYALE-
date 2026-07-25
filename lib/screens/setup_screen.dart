@@ -93,7 +93,7 @@ class _SetupScreenState extends State<SetupScreen> {
                     SwitchListTile(
                       activeColor: AppTheme.accent,
                       title: const Text("Blockades / Blocks (Tournament Rule)", style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
-                      subtitle: const Text("2+ tokens of same color form an impassable block", style: TextStyle(color: AppTheme.textSecondary, fontSize: 12)),
+                      subtitle: const Text("2+ tokens of same color block landing; opponents can pass over", style: TextStyle(color: AppTheme.textSecondary, fontSize: 12)),
                       value: config.enableBlockades,
                       onChanged: (val) {
                         setModalState(() => config.enableBlockades = val);

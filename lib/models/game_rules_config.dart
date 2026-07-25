@@ -32,7 +32,7 @@ class GameRulesConfig {
     this.enableBlockades = true,
     this.blockMinTokens = 2,
     this.blockBlocksLanding = true,
-    this.blockBlocksPassing = true,
+    this.blockBlocksPassing = false,
     this.blocksAllowedOnSafeSquares = true,
     this.safeSquareBlocksAreSoft = false,
     this.blocksAllowedOnOpponentStart = true,

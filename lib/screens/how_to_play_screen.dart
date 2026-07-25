@@ -64,11 +64,11 @@ class HowToPlayScreen extends StatelessWidget {
                 icon: Icons.shield_rounded,
                 color: AppTheme.accent,
                 bullets: [
-                  "When two or more of your tokens end up on the same square of the shared track, they form a block.",
-                  "Opposing tokens can neither land on that square nor move past it, and they cannot be captured while the block stands.",
+                  "When two or more of your tokens end up on the same square of the shared track, they form a blockade.",
+                  "Opposing tokens can pass over the blockade to complete their turn, but CANNOT land directly on the blockade square.",
+                  "Tokens forming a blockade are immune to capture while the block stands.",
                   "Your own tokens are unaffected and may pass or join freely. A block forms and dissolves automatically as tokens arrive and leave.",
-                  "Blocks exist only on the shared track — tokens in your base, in your home column, or at home never form or feel a block, and two tokens of different colours sharing a safe square are not a block.",
-                  "If a block leaves you with no legal move, your turn simply passes.",
+                  "Blocks exist only on the shared track — tokens in your base, in your home column, or at home never form or feel a block.",
                 ],
               ),
               _buildRuleCard(

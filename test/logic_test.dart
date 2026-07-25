@@ -246,21 +246,27 @@ void main() {
     final playerGreen = PlayerModel(color: PlayerColor.green, name: "Green");
     final config = GameRulesConfig(enableBlockades: true);
 
-    test('1. Pass-through rejection', () {
+    test('1. Pass-through allowed by default (Leap over blockade)', () {
       // Red at step 11 (global path 10), Blue block at global path 13 (step 27 for Blue)
       final redToken = TokenModel(id: 0, playerColor: PlayerColor.red, tokenIndex: 0, state: TokenState.path, stepCount: 11);
       final blue1 = TokenModel(id: 4, playerColor: PlayerColor.blue, tokenIndex: 0, state: TokenState.path, stepCount: 27); // (39+26)%52 = 13
       final blue2 = TokenModel(id: 5, playerColor: PlayerColor.blue, tokenIndex: 1, state: TokenState.path, stepCount: 27);
 
+      // Default config (blockBlocksPassing = false): Red rolls 5 -> passes over 13 to land on 15 -> LEGAL!
       final moves = GameRules.getLegalMoves(player: playerRed, diceValue: 5, allTokens: [redToken, blue1, blue2], config: config);
-      expect(moves.isEmpty, isTrue);
+      expect(moves, contains(redToken));
 
       final validation = GameRules.validateMove(token: redToken, diceValue: 5, allTokens: [redToken, blue1, blue2], config: config);
-      expect(validation.isLegal, isFalse);
-      expect(validation.reason, equals(MoveReason.blockedPass));
+      expect(validation.isLegal, isTrue);
+
+      // If blockBlocksPassing is explicitly enabled: Pass-through is rejected
+      final passBlockedConfig = config.copyWith(blockBlocksPassing: true);
+      final validationBlocked = GameRules.validateMove(token: redToken, diceValue: 5, allTokens: [redToken, blue1, blue2], config: passBlockedConfig);
+      expect(validationBlocked.isLegal, isFalse);
+      expect(validationBlocked.reason, equals(MoveReason.blockedPass));
     });
 
-    test('2. Adjacent landing', () {
+    test('2. Adjacent landing and passing over blockade', () {
       final redToken = TokenModel(id: 0, playerColor: PlayerColor.red, tokenIndex: 0, state: TokenState.path, stepCount: 11); // global 10
       final blue1 = TokenModel(id: 4, playerColor: PlayerColor.blue, tokenIndex: 0, state: TokenState.path, stepCount: 27); // global 13
       final blue2 = TokenModel(id: 5, playerColor: PlayerColor.blue, tokenIndex: 1, state: TokenState.path, stepCount: 27);
@@ -270,15 +276,14 @@ void main() {
       final v2 = GameRules.validateMove(token: redToken, diceValue: 2, allTokens: allTokens, config: config);
       expect(v2.isLegal, isTrue);
 
-      // Roll 3 -> global 13 (illegal landing on block)
+      // Roll 3 -> global 13 (illegal landing directly on top of opponent block)
       final v3 = GameRules.validateMove(token: redToken, diceValue: 3, allTokens: allTokens, config: config);
       expect(v3.isLegal, isFalse);
       expect(v3.reason, equals(MoveReason.blockedLand));
 
-      // Roll 4 -> global 14 (illegal passing 13)
+      // Roll 4 -> global 14 (legal passing over block at 13 to land on 14)
       final v4 = GameRules.validateMove(token: redToken, diceValue: 4, allTokens: allTokens, config: config);
-      expect(v4.isLegal, isFalse);
-      expect(v4.reason, equals(MoveReason.blockedPass));
+      expect(v4.isLegal, isTrue);
     });
 
     test('3. Own block transparency', () {
