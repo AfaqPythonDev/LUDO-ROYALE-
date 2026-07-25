@@ -102,8 +102,8 @@ class _GameScreenState extends State<GameScreen> {
     final bool isRollable = controller.phase == GamePhase.waitingRoll && !controller.currentPlayer.isComputer;
     final bool isRolling = controller.phase == GamePhase.rolling;
 
-    // Spec §3: Dice face size = 2.2 * CELL (~55 dp)
-    final double diceSize = max(2.2 * cellSize, 42.0);
+    // Square Dice Face size matching PlayerCard slot (42 dp)
+    const double diceSize = 38.0;
 
     Widget? diceWidget;
     if (isActiveTurn && controller.phase != GamePhase.startingRoll) {
@@ -375,14 +375,15 @@ class _GameScreenState extends State<GameScreen> {
 
                                 if (tokensOnCell.length > 1) {
                                   double angle = (2 * pi / tokensOnCell.length) * idx;
-                                  offsetX = cos(angle) * (cellSize * 0.15);
-                                  offsetY = sin(angle) * (cellSize * 0.15);
+                                  offsetX = cos(angle) * (cellSize * 0.12);
+                                  offsetY = sin(angle) * (cellSize * 0.12);
                                 }
 
                                 final double cellCenterX = (cell.col + 0.5) * cellSize + offsetX;
                                 final double cellCenterY = (cell.row + 0.5) * cellSize + offsetY;
 
-                                const double hitBoxSize = 48.0;
+                                final double tokenVisualSize = cellSize * 0.88;
+                                final double hitBoxSize = max(cellSize, 44.0);
                                 final double hitBoxLeft = cellCenterX - (hitBoxSize / 2.0);
                                 final double hitBoxTop = cellCenterY - (hitBoxSize / 2.0);
 
@@ -399,6 +400,7 @@ class _GameScreenState extends State<GameScreen> {
                                     isMovable: isMovable,
                                     stackCount: tokensOnCell.length > 1 ? tokensOnCell.length : 1,
                                     enableColorblindSymbols: controller.rulesConfig.enableColorblindSymbols,
+                                    size: tokenVisualSize,
                                     onTap: isMovable ? () => controller.moveToken(token) : null,
                                   ),
                                 );
@@ -419,7 +421,8 @@ class _GameScreenState extends State<GameScreen> {
                                 final double cellCenterX = (cell.col + 0.5) * cellSize;
                                 final double cellCenterY = (cell.row + 0.5) * cellSize;
 
-                                const double hitBoxSize = 48.0;
+                                final double tokenVisualSize = cellSize * 0.88;
+                                final double hitBoxSize = max(cellSize, 44.0);
                                 final double hitBoxLeft = cellCenterX - (hitBoxSize / 2.0);
                                 final double hitBoxTop = cellCenterY - (hitBoxSize / 2.0);
 
@@ -436,6 +439,7 @@ class _GameScreenState extends State<GameScreen> {
                                     isMovable: false,
                                     stackCount: 1,
                                     enableColorblindSymbols: controller.rulesConfig.enableColorblindSymbols,
+                                    size: tokenVisualSize,
                                   ),
                                 );
                               }(),

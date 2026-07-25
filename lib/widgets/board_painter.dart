@@ -117,7 +117,7 @@ class BoardPainter extends CustomPainter {
     for (final pos in positions) {
       final cx = pos.col * cellSize;
       final cy = pos.row * cellSize;
-      final radius = cellSize * 0.55;
+      final radius = cellSize * 0.46;
       canvas.drawCircle(Offset(cx, cy), radius, circlePaint);
       canvas.drawCircle(Offset(cx, cy), radius, circleBorder);
     }

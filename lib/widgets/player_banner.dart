@@ -152,22 +152,29 @@ class _PlayerCardState extends State<PlayerCard> with SingleTickerProviderStateM
         );
 
         // Integrated Square Dice Slot inside the box container
-        final diceSlot = Container(
-          width: 48,
-          height: 48,
-          margin: const EdgeInsets.all(2),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(10),
-            color: widget.isActiveTurn ? Colors.transparent : const Color(0xFFFAF0E6).withOpacity(0.2),
-            border: Border.all(
-              color: widget.isActiveTurn ? AppTheme.accent : themeColor.withOpacity(0.3),
-              width: 1.5,
+        final diceSlot = SizedBox.square(
+          dimension: 42,
+          child: Container(
+            margin: const EdgeInsets.all(1),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(10),
+              color: widget.isActiveTurn ? Colors.transparent : const Color(0xFFFAF0E6).withOpacity(0.15),
+              border: widget.isActiveTurn
+                  ? null
+                  : Border.all(
+                      color: themeColor.withOpacity(0.35),
+                      width: 1.2,
+                    ),
             ),
-          ),
-          child: Center(
-            child: widget.isActiveTurn && widget.diceWidget != null
-                ? widget.diceWidget!
-                : const SizedBox.shrink(),
+            child: Center(
+              child: widget.isActiveTurn && widget.diceWidget != null
+                  ? widget.diceWidget!
+                  : Icon(
+                      Icons.casino_outlined,
+                      size: 20,
+                      color: themeColor.withOpacity(0.4),
+                    ),
+            ),
           ),
         );
 

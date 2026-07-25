@@ -68,59 +68,56 @@ class _DiceWidgetState extends State<DiceWidget> with SingleTickerProviderStateM
     final playerGradient = AppTheme.getPlayerGradient(widget.playerColor);
 
     // Spec §3: Dice corner radius = 0.18 * dice size (~10dp)
-    final double cornerRadius = widget.size * 0.18;
+    final double cornerRadius = widget.size * 0.20;
 
     return GestureDetector(
       onTap: widget.isRollable ? widget.onTap : null,
       behavior: HitTestBehavior.opaque,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(
-          minWidth: 48.0,
-          minHeight: 48.0,
-        ),
-        child: Center(
+      child: Center(
+        child: SizedBox.square(
+          dimension: widget.size,
           child: AnimatedBuilder(
             animation: _animController,
             builder: (context, child) {
               final rotation = widget.isRolling ? _rotationAnim.value : 0.0;
-              final scale = widget.isRolling ? _scaleAnim.value : (widget.isRollable ? 1.08 : 1.0);
+              final scale = widget.isRolling ? _scaleAnim.value : (widget.isRollable ? 1.06 : 1.0);
 
               return Transform.scale(
                 scale: scale,
                 child: Transform.rotate(
                   angle: rotation,
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 300),
-                    width: widget.size,
-                    height: widget.size,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(cornerRadius),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withOpacity(0.5),
-                          blurRadius: 10,
-                          offset: const Offset(0, 4),
-                        ),
-                        BoxShadow(
-                          color: playerColor.withOpacity(0.6),
-                          blurRadius: widget.isRollable ? 16 : 8,
-                          spreadRadius: widget.isRollable ? 2 : 1,
-                        ),
-                        if (widget.isRollable)
+                  child: AspectRatio(
+                    aspectRatio: 1.0,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(cornerRadius),
+                        boxShadow: [
                           BoxShadow(
-                            color: AppTheme.accent.withOpacity(0.8),
-                            blurRadius: 20,
-                            spreadRadius: 3,
+                            color: Colors.black.withOpacity(0.45),
+                            blurRadius: 8,
+                            offset: const Offset(0, 3),
                           ),
-                      ],
-                      gradient: playerGradient,
-                      border: Border.all(
-                        color: widget.isRollable ? AppTheme.accent : Colors.white.withOpacity(0.9),
-                        width: widget.isRollable ? 3.0 : 2.0,
+                          BoxShadow(
+                            color: playerColor.withOpacity(0.5),
+                            blurRadius: widget.isRollable ? 14 : 6,
+                            spreadRadius: widget.isRollable ? 2 : 0,
+                          ),
+                          if (widget.isRollable)
+                            BoxShadow(
+                              color: AppTheme.accent.withOpacity(0.75),
+                              blurRadius: 16,
+                              spreadRadius: 2,
+                            ),
+                        ],
+                        gradient: playerGradient,
+                        border: Border.all(
+                          color: widget.isRollable ? AppTheme.accent : Colors.white.withOpacity(0.9),
+                          width: widget.isRollable ? 2.5 : 1.8,
+                        ),
                       ),
-                    ),
-                    child: CustomPaint(
-                      painter: _DicePipsPainter(widget.value, playerColor),
+                      child: CustomPaint(
+                        painter: _DicePipsPainter(widget.value, playerColor),
+                      ),
                     ),
                   ),
                 ),

@@ -8,6 +8,7 @@ class TokenWidget extends StatefulWidget {
   final bool isMovable;
   final int stackCount;
   final bool enableColorblindSymbols;
+  final double? size;
   final VoidCallback? onTap;
 
   const TokenWidget({
@@ -16,6 +17,7 @@ class TokenWidget extends StatefulWidget {
     this.isMovable = false,
     this.stackCount = 1,
     this.enableColorblindSymbols = true,
+    this.size,
     this.onTap,
   });
 
@@ -35,7 +37,7 @@ class _TokenWidgetState extends State<TokenWidget> with SingleTickerProviderStat
       duration: const Duration(milliseconds: 700),
     );
 
-    _scaleAnimation = Tween<double>(begin: 1.0, end: 1.18).animate(
+    _scaleAnimation = Tween<double>(begin: 1.0, end: 1.12).animate(
       CurvedAnimation(
         parent: _pulseController,
         curve: Curves.easeInOut,
@@ -81,38 +83,42 @@ class _TokenWidgetState extends State<TokenWidget> with SingleTickerProviderStat
   Widget build(BuildContext context) {
     final baseColor = AppTheme.getPlayerColor(widget.color);
     final bool isBlockade = widget.stackCount >= 2;
+    final double visualSize = widget.size ?? 22.0;
+
+    final double borderWidth = isBlockade ? max(2.0, visualSize * 0.10) : max(1.5, visualSize * 0.08);
+    final double innerDotSize = isBlockade ? (visualSize * 0.52) : (visualSize * 0.44);
+    final double symbolSize = max(6.0, visualSize * 0.28);
+    final double fontSize = max(8.0, visualSize * 0.26);
+    final double shieldSize = max(8.0, visualSize * 0.32);
 
     return GestureDetector(
       onTap: widget.onTap,
       behavior: HitTestBehavior.opaque,
-      child: ConstrainedBox(
-        // Spec §3: Minimum accessible touch target is 48 pt / 48 dp
-        constraints: const BoxConstraints(
-          minWidth: 48.0,
-          minHeight: 48.0,
-        ),
-        child: Center(
-          child: AnimatedBuilder(
-            animation: _pulseController,
-            builder: (context, child) {
-              final scale = widget.isMovable ? _scaleAnimation.value : 1.0;
+      child: Center(
+        child: AnimatedBuilder(
+          animation: _pulseController,
+          builder: (context, child) {
+            final scale = widget.isMovable ? _scaleAnimation.value : 1.0;
 
-              return Transform.scale(
-                scale: scale,
+            return Transform.scale(
+              scale: scale,
+              child: SizedBox(
+                width: visualSize,
+                height: visualSize,
                 child: Container(
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     boxShadow: [
                       BoxShadow(
                         color: Colors.black.withOpacity(0.4),
-                        blurRadius: 6,
-                        offset: const Offset(2, 4),
+                        blurRadius: visualSize * 0.18,
+                        offset: Offset(visualSize * 0.06, visualSize * 0.12),
                       ),
                       if (widget.isMovable)
                         BoxShadow(
-                          color: AppTheme.accent.withOpacity(0.8),
-                          blurRadius: 14,
-                          spreadRadius: 3,
+                          color: AppTheme.accent.withOpacity(0.85),
+                          blurRadius: visualSize * 0.4,
+                          spreadRadius: visualSize * 0.12,
                         ),
                     ],
                   ),
@@ -126,29 +132,29 @@ class _TokenWidgetState extends State<TokenWidget> with SingleTickerProviderStat
                             color: isBlockade
                                 ? AppTheme.accent
                                 : (widget.isMovable ? AppTheme.accent : Colors.white),
-                            width: isBlockade ? 3.0 : 2.5,
+                            width: borderWidth,
                           ),
                           gradient: RadialGradient(
                             center: const Alignment(-0.35, -0.35),
                             radius: 0.85,
                             colors: [
-                              Color.alphaBlend(Colors.white.withOpacity(0.5), baseColor),
+                              Color.alphaBlend(Colors.white.withOpacity(0.55), baseColor),
                               baseColor,
-                              Color.alphaBlend(Colors.black.withOpacity(0.35), baseColor),
+                              Color.alphaBlend(Colors.black.withOpacity(0.4), baseColor),
                             ],
                           ),
                         ),
                         child: Center(
                           child: Container(
-                            width: isBlockade ? 14 : 10,
-                            height: isBlockade ? 14 : 10,
+                            width: innerDotSize,
+                            height: innerDotSize,
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
-                              color: isBlockade ? AppTheme.surface : Colors.white.withOpacity(0.85),
-                              border: isBlockade ? Border.all(color: AppTheme.accent, width: 1.2) : null,
+                              color: isBlockade ? AppTheme.surface : Colors.white.withOpacity(0.88),
+                              border: isBlockade ? Border.all(color: AppTheme.accent, width: 1.0) : null,
                               boxShadow: [
                                 BoxShadow(
-                                  color: Colors.black.withOpacity(0.2),
+                                  color: Colors.black.withOpacity(0.25),
                                   blurRadius: 2,
                                   offset: const Offset(1, 1),
                                 ),
@@ -158,9 +164,9 @@ class _TokenWidgetState extends State<TokenWidget> with SingleTickerProviderStat
                                 ? Center(
                                     child: Text(
                                       "${widget.stackCount}",
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         color: AppTheme.accent,
-                                        fontSize: 9,
+                                        fontSize: fontSize,
                                         fontWeight: FontWeight.bold,
                                       ),
                                     ),
@@ -169,7 +175,7 @@ class _TokenWidgetState extends State<TokenWidget> with SingleTickerProviderStat
                                     ? Center(
                                         child: Icon(
                                           _getAccessibilitySymbol(widget.color),
-                                          size: 7,
+                                          size: symbolSize,
                                           color: baseColor,
                                         ),
                                       )
@@ -182,14 +188,14 @@ class _TokenWidgetState extends State<TokenWidget> with SingleTickerProviderStat
                           right: 0,
                           top: 0,
                           child: Container(
-                            padding: const EdgeInsets.all(2),
+                            padding: const EdgeInsets.all(1.5),
                             decoration: const BoxDecoration(
                               color: AppTheme.accent,
                               shape: BoxShape.circle,
                             ),
-                            child: const Icon(
+                            child: Icon(
                               Icons.shield_rounded,
-                              size: 10,
+                              size: shieldSize,
                               color: Colors.black,
                             ),
                           ),
@@ -197,9 +203,9 @@ class _TokenWidgetState extends State<TokenWidget> with SingleTickerProviderStat
                     ],
                   ),
                 ),
-              );
-            },
-          ),
+              ),
+            );
+          },
         ),
       ),
     );
