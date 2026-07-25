@@ -116,28 +116,28 @@ class BoardPath {
   // Base positions for 4 tokens in each quadrant
   static const Map<PlayerColor, List<GridCell>> basePositions = {
     PlayerColor.red: [
-      GridCell(1.5, 1.5),
-      GridCell(1.5, 3.5),
-      GridCell(3.5, 1.5),
-      GridCell(3.5, 3.5),
+      GridCell(1, 1),
+      GridCell(1, 4),
+      GridCell(4, 1),
+      GridCell(4, 4),
     ],
     PlayerColor.green: [
-      GridCell(1.5, 10.5),
-      GridCell(1.5, 12.5),
-      GridCell(3.5, 10.5),
-      GridCell(3.5, 12.5),
+      GridCell(1, 10),
+      GridCell(1, 13),
+      GridCell(4, 10),
+      GridCell(4, 13),
     ],
     PlayerColor.yellow: [
-      GridCell(10.5, 10.5),
-      GridCell(10.5, 12.5),
-      GridCell(12.5, 10.5),
-      GridCell(12.5, 12.5),
+      GridCell(10, 10),
+      GridCell(10, 13),
+      GridCell(13, 10),
+      GridCell(13, 13),
     ],
     PlayerColor.blue: [
-      GridCell(10.5, 1.5),
-      GridCell(10.5, 3.5),
-      GridCell(12.5, 1.5),
-      GridCell(12.5, 3.5),
+      GridCell(10, 1),
+      GridCell(10, 4),
+      GridCell(13, 1),
+      GridCell(13, 4),
     ],
   };
 
