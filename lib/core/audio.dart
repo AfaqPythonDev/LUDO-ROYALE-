@@ -27,7 +27,7 @@ class AudioManager {
           audioFocus: AndroidAudioFocus.none,
           audioMode: AndroidAudioMode.normal,
         ),
-        iOS: const AudioContextIOS(
+        iOS: AudioContextIOS(
           category: AVAudioSessionCategory.ambient,
           options: {AVAudioSessionOptions.mixWithOthers},
         ),
