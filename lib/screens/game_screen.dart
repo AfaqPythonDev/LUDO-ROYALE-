@@ -165,6 +165,16 @@ class _GameScreenState extends State<GameScreen> {
         final activeColors = controller.players.map((p) => p.color).toList();
         final currentPlayer = controller.currentPlayer;
 
+        final List<TokenModel> legalMoves =
+            (controller.phase == GamePhase.waitingMove && !currentPlayer.isComputer)
+                ? GameRules.getLegalMoves(
+                    player: currentPlayer,
+                    diceValue: controller.diceValue,
+                    allTokens: controller.tokens,
+                    config: controller.rulesConfig,
+                  )
+                : const [];
+
         // Group stationary tokens (excluding animatingToken) by cell position for stable stacking
         final Map<GridCell, List<TokenModel>> stationaryCellMap = {};
         for (final token in controller.tokens) {
@@ -359,19 +369,8 @@ class _GameScreenState extends State<GameScreen> {
                               painter: BoardPainter(activeColors: activeColors),
                             ),
 
-                            // Compute legal moves for current player to highlight only truly movable tokens
-                            final List<TokenModel> legalMoves =
-                                (controller.phase == GamePhase.waitingMove && !currentPlayer.isComputer)
-                                    ? GameRules.getLegalMoves(
-                                        player: currentPlayer,
-                                        diceValue: controller.diceValue,
-                                        allTokens: controller.tokens,
-                                        config: controller.rulesConfig,
-                                      )
-                                    : const [];
-
                             // Render Stationary Tokens (stable positions, no shuffling when opponent passes)
-                            return stationaryCellMap.entries.expand((entry) {
+                            ...stationaryCellMap.entries.expand((entry) {
                               final cell = entry.key;
                               final tokensOnCell = entry.value;
 
