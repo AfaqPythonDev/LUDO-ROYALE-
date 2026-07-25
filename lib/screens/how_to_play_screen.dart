@@ -60,13 +60,15 @@ class HowToPlayScreen extends StatelessWidget {
                 ],
               ),
               _buildRuleCard(
-                title: "4. Blocks & Blockades (Tournament Rule)",
+                title: "4. Blocks & Blockades (Barrier Rule)",
                 icon: Icons.shield_rounded,
                 color: AppTheme.accent,
                 bullets: [
-                  "Two tokens of the same color on a square form an impassable BLOCKADE.",
-                  "Opponents CANNOT LAND ON or PASS THROUGH an opponent blockade!",
-                  "Tokens on 8 Safe Star squares are immune to captures.",
+                  "When two or more of your tokens end up on the same square of the shared track, they form a block.",
+                  "Opposing tokens can neither land on that square nor move past it, and they cannot be captured while the block stands.",
+                  "Your own tokens are unaffected and may pass or join freely. A block forms and dissolves automatically as tokens arrive and leave.",
+                  "Blocks exist only on the shared track — tokens in your base, in your home column, or at home never form or feel a block, and two tokens of different colours sharing a safe square are not a block.",
+                  "If a block leaves you with no legal move, your turn simply passes.",
                 ],
               ),
               _buildRuleCard(

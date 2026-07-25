@@ -4,90 +4,55 @@ import '../models/player.dart';
 import '../models/token.dart';
 import 'board_path.dart';
 
+enum BlockType {
+  none,
+  soft,
+  hard,
+}
+
+enum MoveReason {
+  legal,
+  blockedPass,
+  blockedLand,
+  noExactCount,
+  needSixToEnter,
+  invalidTokenState,
+}
+
+class MoveValidationResult {
+  final bool isLegal;
+  final MoveReason reason;
+  final String description;
+
+  const MoveValidationResult({
+    required this.isLegal,
+    required this.reason,
+    required this.description,
+  });
+
+  static const legal = MoveValidationResult(
+    isLegal: true,
+    reason: MoveReason.legal,
+    description: "Legal move",
+  );
+}
+
 class GameRules {
-  /// Calculate all legal token moves for a given player and dice value
-  static List<TokenModel> getLegalMoves({
-    required PlayerModel player,
-    required int diceValue,
-    required List<TokenModel> allTokens,
-    GameRulesConfig? config,
-  }) {
-    final rulesConfig = config ?? GameRulesConfig();
-    final playerTokens = allTokens.where((t) => t.playerColor == player.color).toList();
-    final List<TokenModel> legalTokens = [];
-
-    for (final token in playerTokens) {
-      if (token.isFinished) continue;
-
-      if (token.isBase) {
-        // Token can only leave base on a 6
-        if (diceValue == 6) {
-          // If blockades enabled, check if start cell has an opponent blockade
-          if (rulesConfig.enableBlockades) {
-            int startGlobal = BoardPath.getGlobalPathIndex(player.color, 1);
-            if (isOpponentBlockade(
-              movingColor: player.color,
-              globalPathIndex: startGlobal,
-              allTokens: allTokens,
-            )) {
-              // Blocked at start cell! Cannot leave base.
-              continue;
-            }
-          }
-          legalTokens.add(token);
-        }
-      } else {
-        // Token is on main path or home column
-        int targetStepCount = token.stepCount + diceValue;
-
-        // Rule: Must roll exact number to finish (maxStepCount = 56)
-        if (targetStepCount > BoardPath.maxStepCount) {
-          continue;
-        }
-
-        // Rule: Blockades (Opponents cannot pass through or land on a block of 2+ tokens)
-        if (rulesConfig.enableBlockades) {
-          bool blocked = false;
-
-          // Check intermediate steps and target step on main path (step 1 to 51)
-          for (int s = token.stepCount + 1; s <= targetStepCount; s++) {
-            if (s <= 51) {
-              int gIndex = BoardPath.getGlobalPathIndex(player.color, s);
-              if (isOpponentBlockade(
-                movingColor: player.color,
-                globalPathIndex: gIndex,
-                allTokens: allTokens,
-              )) {
-                blocked = true;
-                break;
-              }
-            }
-          }
-
-          if (blocked) {
-            continue; // Move is illegal due to blockade
-          }
-        }
-
-        legalTokens.add(token);
-      }
-    }
-
-    return legalTokens;
-  }
-
-  /// Helper to check if a specific global path index contains an opponent blockade
-  /// (2 or more tokens of the same opponent color).
-  static bool isOpponentBlockade({
-    required PlayerColor movingColor,
+  /// Evaluates if a given global main-track index contains an opponent block.
+  /// Block rule ONLY reads TRACK(i) squares. BASE, LANE, and HOME are exempt.
+  static BlockType isBlockedSquare({
     required int globalPathIndex,
+    required PlayerColor movingColor,
     required List<TokenModel> allTokens,
+    required GameRulesConfig config,
   }) {
+    if (!config.enableBlockades) return BlockType.none;
+
     final Map<PlayerColor, int> opponentCounts = {};
 
     for (final t in allTokens) {
-      if (t.playerColor == movingColor) continue;
-      if (!t.isPath) continue;
+      if (t.playerColor == movingColor) continue; // Own tokens never form an opponent block
+      if (!t.isPath) continue; // Only TRACK(i) tokens count towards blocks
 
       int tGlobal = BoardPath.getGlobalPathIndex(t.playerColor, t.stepCount);
       if (tGlobal == globalPathIndex) {
@@ -95,7 +60,211 @@ class GameRules {
       }
     }
 
-    return opponentCounts.values.any((count) => count >= 2);
+    for (final entry in opponentCounts.entries) {
+      if (entry.value >= config.blockMinTokens) {
+        // Block detected for this opponent colour!
+        bool isSafe = BoardPath.isSafeCell(globalPathIndex);
+
+        // Check if this square is an opponent's start square
+        bool isOpponentStart = false;
+        for (final color in PlayerColor.values) {
+          if (color != movingColor && BoardPath.getGlobalPathIndex(color, 1) == globalPathIndex) {
+            isOpponentStart = true;
+            break;
+          }
+        }
+
+        if (isSafe && !config.blocksAllowedOnSafeSquares) {
+          continue;
+        }
+
+        if (isOpponentStart && !config.blocksAllowedOnOpponentStart) {
+          continue;
+        }
+
+        if (isSafe && config.safeSquareBlocksAreSoft) {
+          return BlockType.soft;
+        }
+
+        return BlockType.hard;
+      }
+    }
+
+    return BlockType.none;
+  }
+
+  /// Helper for backwards compatibility
+  static bool isOpponentBlockade({
+    required PlayerColor movingColor,
+    required int globalPathIndex,
+    required List<TokenModel> allTokens,
+    GameRulesConfig? config,
+  }) {
+    final rulesConfig = config ?? GameRulesConfig();
+    return isBlockedSquare(
+      globalPathIndex: globalPathIndex,
+      movingColor: movingColor,
+      allTokens: allTokens,
+      config: rulesConfig,
+    ) == BlockType.hard;
+  }
+
+  /// Validate a token move according to the full Block specification.
+  static MoveValidationResult validateMove({
+    required TokenModel token,
+    required int diceValue,
+    required List<TokenModel> allTokens,
+    required GameRulesConfig config,
+  }) {
+    if (token.isFinished) {
+      return const MoveValidationResult(
+        isLegal: false,
+        reason: MoveReason.invalidTokenState,
+        description: "Token has already finished",
+      );
+    }
+
+    if (token.isBase) {
+      if (diceValue != 6) {
+        return const MoveValidationResult(
+          isLegal: false,
+          reason: MoveReason.needSixToEnter,
+          description: "Requires a 6 to enter from base",
+        );
+      }
+
+      int startGlobal = BoardPath.getGlobalPathIndex(token.playerColor, 1);
+      BlockType block = isBlockedSquare(
+        globalPathIndex: startGlobal,
+        movingColor: token.playerColor,
+        allTokens: allTokens,
+        config: config,
+      );
+
+      if (config.blockBlocksLanding && (block == BlockType.hard || block == BlockType.soft)) {
+        return const MoveValidationResult(
+          isLegal: false,
+          reason: MoveReason.blockedLand,
+          description: "Start square holds an opponent block",
+        );
+      }
+
+      return MoveValidationResult.legal;
+    }
+
+    // Token is on main track or home column
+    int targetStepCount = token.stepCount + diceValue;
+    if (targetStepCount > BoardPath.maxStepCount) {
+      return const MoveValidationResult(
+        isLegal: false,
+        reason: MoveReason.noExactCount,
+        description: "Overshoots home triangle",
+      );
+    }
+
+    int currentStep = token.stepCount;
+
+    // 1. Passage Check (p1 .. p(n-1))
+    if (config.blockBlocksPassing && !(config.sixBreaksThroughBlock && diceValue == 6)) {
+      for (int s = currentStep + 1; s < targetStepCount; s++) {
+        if (s <= 51) {
+          int gIndex = BoardPath.getGlobalPathIndex(token.playerColor, s);
+          BlockType b = isBlockedSquare(
+            globalPathIndex: gIndex,
+            movingColor: token.playerColor,
+            allTokens: allTokens,
+            config: config,
+          );
+          if (b == BlockType.hard) {
+            return const MoveValidationResult(
+              isLegal: false,
+              reason: MoveReason.blockedPass,
+              description: "Path passes through an opponent block",
+            );
+          }
+        }
+        // s > 51 (Home Column/Lane) is never blocked!
+      }
+    }
+
+    // 2. Landing Check (pn)
+    if (targetStepCount <= 51 && config.blockBlocksLanding) {
+      int destGlobal = BoardPath.getGlobalPathIndex(token.playerColor, targetStepCount);
+      BlockType b = isBlockedSquare(
+        globalPathIndex: destGlobal,
+        movingColor: token.playerColor,
+        allTokens: allTokens,
+        config: config,
+      );
+      if (b == BlockType.hard || b == BlockType.soft) {
+        return const MoveValidationResult(
+          isLegal: false,
+          reason: MoveReason.blockedLand,
+          description: "Destination square holds an opponent block",
+        );
+      }
+    }
+
+    return MoveValidationResult.legal;
+  }
+
+  /// Calculate all legal token moves for a given player and dice value
+  static List<TokenModel> getLegalMoves({
+    required PlayerModel player,
+    required int diceValue,
+    required List<TokenModel> allTokens,
+    GameRulesConfig? config,
+    Map<String, int>? blockTurnTracker,
+  }) {
+    final rulesConfig = config ?? GameRulesConfig();
+    final playerTokens = allTokens.where((t) => t.playerColor == player.color).toList();
+
+    // Check for stale blocks owned by this player
+    List<TokenModel> staleBlockTokens = [];
+    if (blockTurnTracker != null && rulesConfig.maxConsecutiveTurnsOnOneSquare > 0) {
+      final Map<int, List<TokenModel>> ownTrackStacks = {};
+      for (final t in playerTokens) {
+        if (t.isPath) {
+          int gIndex = BoardPath.getGlobalPathIndex(t.playerColor, t.stepCount);
+          ownTrackStacks.putIfAbsent(gIndex, () => []).add(t);
+        }
+      }
+
+      for (final entry in ownTrackStacks.entries) {
+        int gIndex = entry.key;
+        List<TokenModel> stack = entry.value;
+        if (stack.length >= rulesConfig.blockMinTokens) {
+          String key = "${player.color.name}_$gIndex";
+          int turns = blockTurnTracker[key] ?? 0;
+          if (turns >= rulesConfig.maxConsecutiveTurnsOnOneSquare) {
+            staleBlockTokens.addAll(stack);
+          }
+        }
+      }
+    }
+
+    final List<TokenModel> validTokens = [];
+    for (final token in playerTokens) {
+      final res = validateMove(
+        token: token,
+        diceValue: diceValue,
+        allTokens: allTokens,
+        config: rulesConfig,
+      );
+      if (res.isLegal) {
+        validTokens.add(token);
+      }
+    }
+
+    // Anti-stalemate enforcement: force moving out of a stale block if legal move exists for it
+    if (staleBlockTokens.isNotEmpty) {
+      final staleMovable = validTokens.where((t) => staleBlockTokens.any((st) => st.id == t.id)).toList();
+      if (staleMovable.isNotEmpty) {
+        return staleMovable;
+      }
+    }
+
+    return validTokens;
   }
 
   /// Check if landing on a target path cell captures an opponent token.
@@ -106,6 +275,8 @@ class GameRules {
     required List<TokenModel> allTokens,
     GameRulesConfig? config,
   }) {
+    final rulesConfig = config ?? GameRulesConfig();
+
     // Cannot capture if moving into home column (>51) or base or finished
     if (targetStepCount > 51) return null;
 
@@ -124,8 +295,12 @@ class GameRules {
       return opponentGlobal == targetGlobalPath;
     }).toList();
 
+    // Immune to capture if 2+ tokens form a block
+    if (rulesConfig.blockedTokensAreImmuneToCapture && opponentsOnCell.length >= rulesConfig.blockMinTokens) {
+      return null;
+    }
+
     // Landing on single opponent captures it.
-    // If blockades enabled, multiple tokens cannot be captured.
     if (opponentsOnCell.length == 1) {
       return opponentsOnCell.first;
     }

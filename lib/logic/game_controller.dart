@@ -30,6 +30,9 @@ class GameController extends ChangeNotifier {
   TokenModel? animatingToken;
   TokenModel? lastMovedToken;
 
+  // Anti-stalemate block turn tracking
+  Map<String, int> blockTurnTracker = {};
+
   // Turn Timer state
   Timer? _turnTimer;
   int turnSecondsRemaining = 0;
@@ -69,6 +72,7 @@ class GameController extends ChangeNotifier {
     tokens.clear();
     rankings.clear();
     startingRolls.clear();
+    blockTurnTracker.clear();
     currentTurnIndex = 0;
     startingRollIndex = 0;
     diceValue = 1;
@@ -287,6 +291,7 @@ class GameController extends ChangeNotifier {
       diceValue: diceValue,
       allTokens: tokens,
       config: rulesConfig,
+      blockTurnTracker: blockTurnTracker,
     );
 
     if (legal.isEmpty) {
@@ -336,6 +341,7 @@ class GameController extends ChangeNotifier {
       diceValue: diceValue,
       allTokens: tokens,
       config: rulesConfig,
+      blockTurnTracker: blockTurnTracker,
     );
 
     if (!legal.any((t) => t.id == token.id)) return;
@@ -451,6 +457,8 @@ class GameController extends ChangeNotifier {
     _resetTurnTimer();
     consecutiveSixes = 0;
 
+    _updateBlockTurnTracker();
+
     int attempts = 0;
     do {
       currentTurnIndex = (currentTurnIndex + 1) % players.length;
@@ -464,6 +472,29 @@ class GameController extends ChangeNotifier {
     if (currentPlayer.isComputer && phase != GamePhase.gameOver) {
       _scheduleAITurn();
     }
+  }
+
+  void _updateBlockTurnTracker() {
+    if (!rulesConfig.enableBlockades) return;
+
+    final Map<String, int> currentBlockCounts = {};
+    for (final t in tokens) {
+      if (t.isPath) {
+        int gIndex = BoardPath.getGlobalPathIndex(t.playerColor, t.stepCount);
+        String key = "${t.playerColor.name}_$gIndex";
+        currentBlockCounts[key] = (currentBlockCounts[key] ?? 0) + 1;
+      }
+    }
+
+    final Set<String> activeBlockKeys = {};
+    currentBlockCounts.forEach((key, count) {
+      if (count >= rulesConfig.blockMinTokens) {
+        activeBlockKeys.add(key);
+        blockTurnTracker[key] = (blockTurnTracker[key] ?? 0) + 1;
+      }
+    });
+
+    blockTurnTracker.removeWhere((key, _) => !activeBlockKeys.contains(key));
   }
 
   void _scheduleAITurn() {

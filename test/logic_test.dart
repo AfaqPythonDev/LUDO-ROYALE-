@@ -239,4 +239,208 @@ void main() {
       expect(selected.id, equals(token2CanCapture.id));
     });
   });
+
+  group('The Block (Doubling / Barrier) Rule - 14 Complete Test Cases', () {
+    final playerRed = PlayerModel(color: PlayerColor.red, name: "Red");
+    final playerBlue = PlayerModel(color: PlayerColor.blue, name: "Blue");
+    final playerGreen = PlayerModel(color: PlayerColor.green, name: "Green");
+    final config = GameRulesConfig(enableBlockades: true);
+
+    test('1. Pass-through rejection', () {
+      // Red at step 11 (global path 10), Blue block at global path 13 (step 27 for Blue)
+      final redToken = TokenModel(id: 0, playerColor: PlayerColor.red, tokenIndex: 0, state: TokenState.path, stepCount: 11);
+      final blue1 = TokenModel(id: 4, playerColor: PlayerColor.blue, tokenIndex: 0, state: TokenState.path, stepCount: 27); // (39+26)%52 = 13
+      final blue2 = TokenModel(id: 5, playerColor: PlayerColor.blue, tokenIndex: 1, state: TokenState.path, stepCount: 27);
+
+      final moves = GameRules.getLegalMoves(player: playerRed, diceValue: 5, allTokens: [redToken, blue1, blue2], config: config);
+      expect(moves.isEmpty, isTrue);
+
+      final validation = GameRules.validateMove(token: redToken, diceValue: 5, allTokens: [redToken, blue1, blue2], config: config);
+      expect(validation.isLegal, isFalse);
+      expect(validation.reason, equals(MoveReason.blockedPass));
+    });
+
+    test('2. Adjacent landing', () {
+      final redToken = TokenModel(id: 0, playerColor: PlayerColor.red, tokenIndex: 0, state: TokenState.path, stepCount: 11); // global 10
+      final blue1 = TokenModel(id: 4, playerColor: PlayerColor.blue, tokenIndex: 0, state: TokenState.path, stepCount: 27); // global 13
+      final blue2 = TokenModel(id: 5, playerColor: PlayerColor.blue, tokenIndex: 1, state: TokenState.path, stepCount: 27);
+      final allTokens = [redToken, blue1, blue2];
+
+      // Roll 2 -> global 12 (legal)
+      final v2 = GameRules.validateMove(token: redToken, diceValue: 2, allTokens: allTokens, config: config);
+      expect(v2.isLegal, isTrue);
+
+      // Roll 3 -> global 13 (illegal landing on block)
+      final v3 = GameRules.validateMove(token: redToken, diceValue: 3, allTokens: allTokens, config: config);
+      expect(v3.isLegal, isFalse);
+      expect(v3.reason, equals(MoveReason.blockedLand));
+
+      // Roll 4 -> global 14 (illegal passing 13)
+      final v4 = GameRules.validateMove(token: redToken, diceValue: 4, allTokens: allTokens, config: config);
+      expect(v4.isLegal, isFalse);
+      expect(v4.reason, equals(MoveReason.blockedPass));
+    });
+
+    test('3. Own block transparency', () {
+      final redToken = TokenModel(id: 0, playerColor: PlayerColor.red, tokenIndex: 0, state: TokenState.path, stepCount: 11); // global 10
+      final redBlock1 = TokenModel(id: 1, playerColor: PlayerColor.red, tokenIndex: 1, state: TokenState.path, stepCount: 14); // global 13
+      final redBlock2 = TokenModel(id: 2, playerColor: PlayerColor.red, tokenIndex: 2, state: TokenState.path, stepCount: 14);
+
+      final moves = GameRules.getLegalMoves(player: playerRed, diceValue: 5, allTokens: [redToken, redBlock1, redBlock2], config: config);
+      expect(moves.length, equals(3)); // All red tokens are legal
+    });
+
+    test('4. Third token stacking', () {
+      final red1 = TokenModel(id: 0, playerColor: PlayerColor.red, tokenIndex: 0, state: TokenState.path, stepCount: 14); // global 13
+      final red2 = TokenModel(id: 1, playerColor: PlayerColor.red, tokenIndex: 1, state: TokenState.path, stepCount: 14);
+      final red3 = TokenModel(id: 2, playerColor: PlayerColor.red, tokenIndex: 2, state: TokenState.path, stepCount: 11); // global 10
+
+      final validation = GameRules.validateMove(token: red3, diceValue: 3, allTokens: [red1, red2, red3], config: config);
+      expect(validation.isLegal, isTrue); // Can land 3rd token on own block
+    });
+
+    test('5. Dissolution', () {
+      final redToken = TokenModel(id: 0, playerColor: PlayerColor.red, tokenIndex: 0, state: TokenState.path, stepCount: 11); // global 10
+      final blue1 = TokenModel(id: 4, playerColor: PlayerColor.blue, tokenIndex: 0, state: TokenState.path, stepCount: 27); // global 13
+      final blue2MovedOut = TokenModel(id: 5, playerColor: PlayerColor.blue, tokenIndex: 1, state: TokenState.path, stepCount: 28); // global 14
+
+      final moves = GameRules.getLegalMoves(player: playerRed, diceValue: 5, allTokens: [redToken, blue1, blue2MovedOut], config: config);
+      expect(moves.contains(redToken), isTrue); // Dissolved! Only 1 Blue on 13.
+    });
+
+    test('6. Base entry blocked', () {
+      final redBase = TokenModel(id: 0, playerColor: PlayerColor.red, tokenIndex: 0, state: TokenState.base, stepCount: 0);
+      final blue1 = TokenModel(id: 4, playerColor: PlayerColor.blue, tokenIndex: 0, state: TokenState.path, stepCount: 14); // (39+13)%52 = 0 (Red Start)
+      final blue2 = TokenModel(id: 5, playerColor: PlayerColor.blue, tokenIndex: 1, state: TokenState.path, stepCount: 14);
+
+      final moves = GameRules.getLegalMoves(player: playerRed, diceValue: 6, allTokens: [redBase, blue1, blue2], config: config);
+      expect(moves.isEmpty, isTrue);
+    });
+
+    test('7. Mixed stack is not a block', () {
+      final greenToken = TokenModel(id: 8, playerColor: PlayerColor.green, tokenIndex: 0, state: TokenState.path, stepCount: 10); // global 22
+      final red1 = TokenModel(id: 0, playerColor: PlayerColor.red, tokenIndex: 0, state: TokenState.path, stepCount: 27); // global 26 (star)
+      final blue1 = TokenModel(id: 4, playerColor: PlayerColor.blue, tokenIndex: 0, state: TokenState.path, stepCount: 40); // global 26 (star)
+
+      final validation = GameRules.validateMove(token: greenToken, diceValue: 5, allTokens: [greenToken, red1, blue1], config: config);
+      expect(validation.isLegal, isTrue); // Mixed stack is not a block
+    });
+
+    test('8. Mixed stack becomes block', () {
+      final greenToken = TokenModel(id: 8, playerColor: PlayerColor.green, tokenIndex: 0, state: TokenState.path, stepCount: 10); // global 22
+      final red1 = TokenModel(id: 0, playerColor: PlayerColor.red, tokenIndex: 0, state: TokenState.path, stepCount: 27); // global 26 (star)
+      final red2 = TokenModel(id: 1, playerColor: PlayerColor.red, tokenIndex: 1, state: TokenState.path, stepCount: 27); // global 26 (star)
+      final blue1 = TokenModel(id: 4, playerColor: PlayerColor.blue, tokenIndex: 0, state: TokenState.path, stepCount: 40); // global 26 (star)
+
+      final allTokens = [greenToken, red1, red2, blue1];
+
+      // Green is blocked by Red block on 26
+      final greenValidation = GameRules.validateMove(token: greenToken, diceValue: 5, allTokens: allTokens, config: config);
+      expect(greenValidation.isLegal, isFalse);
+
+      // Blue token already sitting on 26 can leave normally
+      final blueValidation = GameRules.validateMove(token: blue1, diceValue: 2, allTokens: allTokens, config: config);
+      expect(blueValidation.isLegal, isTrue);
+    });
+
+    test('9. Lane stacking', () {
+      final red1 = TokenModel(id: 0, playerColor: PlayerColor.red, tokenIndex: 0, state: TokenState.homeColumn, stepCount: 53);
+      final red2 = TokenModel(id: 1, playerColor: PlayerColor.red, tokenIndex: 1, state: TokenState.homeColumn, stepCount: 53);
+      final red3 = TokenModel(id: 2, playerColor: PlayerColor.red, tokenIndex: 2, state: TokenState.homeColumn, stepCount: 53);
+      final red4 = TokenModel(id: 3, playerColor: PlayerColor.red, tokenIndex: 3, state: TokenState.homeColumn, stepCount: 52);
+
+      final moves = GameRules.getLegalMoves(player: playerRed, diceValue: 2, allTokens: [red1, red2, red3, red4], config: config);
+      expect(moves.contains(red4), isTrue); // No block effect in home lane!
+    });
+
+    test('10. Split move into lane', () {
+      final redToken = TokenModel(id: 0, playerColor: PlayerColor.red, tokenIndex: 0, state: TokenState.path, stepCount: 50); // entrance is 51
+
+      // Block on global path 50 (Red step 51 - entrance square)
+      final blue1 = TokenModel(id: 4, playerColor: PlayerColor.blue, tokenIndex: 0, state: TokenState.path, stepCount: 12); // (39+11)%52 = 50
+      final blue2 = TokenModel(id: 5, playerColor: PlayerColor.blue, tokenIndex: 1, state: TokenState.path, stepCount: 12);
+
+      // Roll 5 -> step 50+5=55. Step 51 is on track and blocked!
+      final blockedRes = GameRules.validateMove(token: redToken, diceValue: 5, allTokens: [redToken, blue1, blue2], config: config);
+      expect(blockedRes.isLegal, isFalse);
+
+      // Place block on global path 51 (Green start - after entrance)
+      final blueOn51_1 = TokenModel(id: 4, playerColor: PlayerColor.blue, tokenIndex: 0, state: TokenState.path, stepCount: 13); // global 51
+      final blueOn51_2 = TokenModel(id: 5, playerColor: PlayerColor.blue, tokenIndex: 1, state: TokenState.path, stepCount: 13);
+
+      // Red moves from step 50 to 55 -> steps 51(track 50), 52(lane), 53(lane), 54(lane), 55(lane). Track 51 is never visited!
+      final legalRes = GameRules.validateMove(token: redToken, diceValue: 5, allTokens: [redToken, blueOn51_1, blueOn51_2], config: config);
+      expect(legalRes.isLegal, isTrue);
+    });
+
+    test('11. Immunity to capture', () {
+      final yellowToken = TokenModel(id: 6, playerColor: PlayerColor.yellow, tokenIndex: 0, state: TokenState.path, stepCount: 36); // (26+35)%52 = 9
+      final red1 = TokenModel(id: 0, playerColor: PlayerColor.red, tokenIndex: 0, state: TokenState.path, stepCount: 10); // global 9
+      final red2 = TokenModel(id: 1, playerColor: PlayerColor.red, tokenIndex: 1, state: TokenState.path, stepCount: 10);
+
+      final allTokens = [yellowToken, red1, red2];
+
+      final validation = GameRules.validateMove(token: yellowToken, diceValue: 1, allTokens: allTokens, config: config);
+      expect(validation.isLegal, isFalse); // Cannot land on 2-token block
+
+      final captured = GameRules.getCapturedToken(movingToken: yellowToken, targetStepCount: 37, allTokens: allTokens, config: config);
+      expect(captured, isNull); // Block is immune to capture!
+    });
+
+    test('12. Total lockout turn pass', () {
+      // All 4 Red tokens blocked by opponent blocks
+      final red1 = TokenModel(id: 0, playerColor: PlayerColor.red, tokenIndex: 0, state: TokenState.base, stepCount: 0);
+      final red2 = TokenModel(id: 1, playerColor: PlayerColor.red, tokenIndex: 1, state: TokenState.base, stepCount: 0);
+      final red3 = TokenModel(id: 2, playerColor: PlayerColor.red, tokenIndex: 2, state: TokenState.base, stepCount: 0);
+      final red4 = TokenModel(id: 3, playerColor: PlayerColor.red, tokenIndex: 3, state: TokenState.base, stepCount: 0);
+
+      // Blue block on Red's start cell 0
+      final blue1 = TokenModel(id: 4, playerColor: PlayerColor.blue, tokenIndex: 0, state: TokenState.path, stepCount: 14); // global 0
+      final blue2 = TokenModel(id: 5, playerColor: PlayerColor.blue, tokenIndex: 1, state: TokenState.path, stepCount: 14);
+
+      final moves = GameRules.getLegalMoves(player: playerRed, diceValue: 6, allTokens: [red1, red2, red3, red4, blue1, blue2], config: config);
+      expect(moves.isEmpty, isTrue);
+    });
+
+    test('13. Anti-stalemate block breaking', () {
+      final redBlock1 = TokenModel(id: 0, playerColor: PlayerColor.red, tokenIndex: 0, state: TokenState.path, stepCount: 11); // global 10
+      final redBlock2 = TokenModel(id: 1, playerColor: PlayerColor.red, tokenIndex: 1, state: TokenState.path, stepCount: 11);
+      final redOther = TokenModel(id: 2, playerColor: PlayerColor.red, tokenIndex: 2, state: TokenState.path, stepCount: 20);
+
+      final Map<String, int> tracker = {
+        "red_10": 8, // Sat on global 10 for 8 turns!
+      };
+
+      final moves = GameRules.getLegalMoves(
+        player: playerRed,
+        diceValue: 2,
+        allTokens: [redBlock1, redBlock2, redOther],
+        config: config,
+        blockTurnTracker: tracker,
+      );
+
+      // Must force moving a token out of the stale block (redBlock1 or redBlock2)
+      expect(moves.any((t) => t.id == redBlock1.id || t.id == redBlock2.id), isTrue);
+      expect(moves.any((t) => t.id == redOther.id), isFalse);
+    });
+
+    test('14. Six breaks through block flag', () {
+      final customConfig = GameRulesConfig(enableBlockades: true, sixBreaksThroughBlock: true);
+
+      final redToken = TokenModel(id: 0, playerColor: PlayerColor.red, tokenIndex: 0, state: TokenState.path, stepCount: 10); // global 9
+      final blue1 = TokenModel(id: 4, playerColor: PlayerColor.blue, tokenIndex: 0, state: TokenState.path, stepCount: 27); // global 13
+      final blue2 = TokenModel(id: 5, playerColor: PlayerColor.blue, tokenIndex: 1, state: TokenState.path, stepCount: 27);
+
+      final allTokens = [redToken, blue1, blue2];
+
+      // Roll of 6 allows passing over global 13 to land on step 16 (global 15)
+      final passRes = GameRules.validateMove(token: redToken, diceValue: 6, allTokens: allTokens, config: customConfig);
+      expect(passRes.isLegal, isTrue);
+
+      // Roll of 4 to land on 13 is still illegal
+      final landRes = GameRules.validateMove(token: redToken, diceValue: 4, allTokens: allTokens, config: customConfig);
+      expect(landRes.isLegal, isFalse);
+      expect(landRes.reason, equals(MoveReason.blockedLand));
+    });
+  });
 }
