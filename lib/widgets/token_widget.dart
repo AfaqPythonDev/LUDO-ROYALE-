@@ -93,7 +93,7 @@ class _TokenWidgetState extends State<TokenWidget> with SingleTickerProviderStat
 
     return GestureDetector(
       onTap: widget.onTap,
-      behavior: HitTestBehavior.opaque,
+      behavior: widget.onTap != null ? HitTestBehavior.opaque : HitTestBehavior.deferToChild,
       child: Center(
         child: AnimatedBuilder(
           animation: _pulseController,

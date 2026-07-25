@@ -326,6 +326,25 @@ void main() {
       expect(validation.isLegal, isTrue); // Mixed stack is not a block
     });
 
+    test('7b. Opponent tokens overlapping on safe star cell can move out independently on next turn', () {
+      // Red token and Blue token both on global path 26 (star cell)
+      final redToken = TokenModel(id: 0, playerColor: PlayerColor.red, tokenIndex: 0, state: TokenState.path, stepCount: 27); // global 26
+      final blueToken = TokenModel(id: 4, playerColor: PlayerColor.blue, tokenIndex: 0, state: TokenState.path, stepCount: 40); // global 26
+      final allTokens = [redToken, blueToken];
+
+      // Red can move on any dice roll (1..6)
+      for (int dice = 1; dice <= 6; dice++) {
+        final redMoves = GameRules.getLegalMoves(player: playerRed, diceValue: dice, allTokens: allTokens, config: config);
+        expect(redMoves, contains(redToken));
+      }
+
+      // Blue can move on any dice roll (1..6)
+      for (int dice = 1; dice <= 6; dice++) {
+        final blueMoves = GameRules.getLegalMoves(player: playerBlue, diceValue: dice, allTokens: allTokens, config: config);
+        expect(blueMoves, contains(blueToken));
+      }
+    });
+
     test('8. Mixed stack becomes block', () {
       final greenToken = TokenModel(id: 8, playerColor: PlayerColor.green, tokenIndex: 0, state: TokenState.path, stepCount: 10); // global 22
       final red1 = TokenModel(id: 0, playerColor: PlayerColor.red, tokenIndex: 0, state: TokenState.path, stepCount: 27); // global 26 (star)

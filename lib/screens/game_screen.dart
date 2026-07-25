@@ -364,12 +364,10 @@ class _GameScreenState extends State<GameScreen> {
                               final cell = entry.key;
                               final tokensOnCell = entry.value;
 
-                              return List.generate(tokensOnCell.length, (idx) {
+                              // Assign stable layout offset to each token based on deterministic index
+                              final List<_TokenRenderSpec> renderSpecs = [];
+                              for (int idx = 0; idx < tokensOnCell.length; idx++) {
                                 final token = tokensOnCell[idx];
-                                final bool isMovable = controller.phase == GamePhase.waitingMove &&
-                                    token.playerColor == currentPlayer.color &&
-                                    !currentPlayer.isComputer;
-
                                 double offsetX = 0;
                                 double offsetY = 0;
 
@@ -379,8 +377,36 @@ class _GameScreenState extends State<GameScreen> {
                                   offsetY = sin(angle) * (cellSize * 0.12);
                                 }
 
-                                final double cellCenterX = (cell.col + 0.5) * cellSize + offsetX;
-                                final double cellCenterY = (cell.row + 0.5) * cellSize + offsetY;
+                                final int sameColorCount =
+                                    tokensOnCell.where((t) => t.playerColor == token.playerColor).length;
+
+                                final bool isMovable = controller.phase == GamePhase.waitingMove &&
+                                    token.playerColor == currentPlayer.color &&
+                                    !currentPlayer.isComputer;
+
+                                renderSpecs.add(_TokenRenderSpec(
+                                  token: token,
+                                  offsetX: offsetX,
+                                  offsetY: offsetY,
+                                  sameColorCount: sameColorCount,
+                                  isMovable: isMovable,
+                                ));
+                              }
+
+                              // Sort renderSpecs so movable tokens are drawn LAST (ON TOP of Stack for hit testing & glow)
+                              renderSpecs.sort((a, b) {
+                                if (a.isMovable != b.isMovable) {
+                                  return a.isMovable ? 1 : -1;
+                                }
+                                int cmp = a.token.playerColor.index.compareTo(b.token.playerColor.index);
+                                if (cmp != 0) return cmp;
+                                return a.token.tokenIndex.compareTo(b.token.tokenIndex);
+                              });
+
+                              return renderSpecs.map((spec) {
+                                final token = spec.token;
+                                final double cellCenterX = (cell.col + 0.5) * cellSize + spec.offsetX;
+                                final double cellCenterY = (cell.row + 0.5) * cellSize + spec.offsetY;
 
                                 final double tokenVisualSize = cellSize * 0.88;
                                 final double hitBoxSize = max(cellSize, 44.0);
@@ -397,11 +423,11 @@ class _GameScreenState extends State<GameScreen> {
                                   height: hitBoxSize,
                                   child: TokenWidget(
                                     color: token.playerColor,
-                                    isMovable: isMovable,
-                                    stackCount: tokensOnCell.length > 1 ? tokensOnCell.length : 1,
+                                    isMovable: spec.isMovable,
+                                    stackCount: spec.sameColorCount,
                                     enableColorblindSymbols: controller.rulesConfig.enableColorblindSymbols,
                                     size: tokenVisualSize,
-                                    onTap: isMovable ? () => controller.moveToken(token) : null,
+                                    onTap: spec.isMovable ? () => controller.moveToken(token) : null,
                                   ),
                                 );
                               });
@@ -473,4 +499,20 @@ class _GameScreenState extends State<GameScreen> {
       },
     );
   }
+}
+
+class _TokenRenderSpec {
+  final TokenModel token;
+  final double offsetX;
+  final double offsetY;
+  final int sameColorCount;
+  final bool isMovable;
+
+  const _TokenRenderSpec({
+    required this.token,
+    required this.offsetX,
+    required this.offsetY,
+    required this.sameColorCount,
+    required this.isMovable,
+  });
 }
