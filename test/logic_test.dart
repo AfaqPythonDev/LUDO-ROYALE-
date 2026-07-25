@@ -3,6 +3,7 @@ import 'package:ludo_royale/logic/ai_player.dart';
 import 'package:ludo_royale/logic/board_path.dart';
 import 'package:ludo_royale/logic/game_rules.dart';
 import 'package:ludo_royale/models/enums.dart';
+import 'package:ludo_royale/models/game_rules_config.dart';
 import 'package:ludo_royale/models/player.dart';
 import 'package:ludo_royale/models/token.dart';
 
@@ -46,14 +47,12 @@ void main() {
     });
   });
 
-  group('Ludo Royale - Game Rules Unit Tests', () {
+  group('Ludo Royale - Game Rules & Blockade Unit Tests', () {
     final playerRed = PlayerModel(color: PlayerColor.red, name: "Red");
-    final playerYellow = PlayerModel(color: PlayerColor.yellow, name: "Yellow");
 
     test('Tokens in base can ONLY move out on a 6', () {
       final tokenInBase = TokenModel(id: 0, playerColor: PlayerColor.red, tokenIndex: 0);
 
-      // Roll 1..5 -> 0 legal moves
       for (int dice = 1; dice <= 5; dice++) {
         final moves = GameRules.getLegalMoves(
           player: playerRed,
@@ -63,7 +62,6 @@ void main() {
         expect(moves.isEmpty, isTrue);
       }
 
-      // Roll 6 -> 1 legal move out of base
       final movesOnSix = GameRules.getLegalMoves(
         player: playerRed,
         diceValue: 6,
@@ -72,8 +70,54 @@ void main() {
       expect(movesOnSix.length, equals(1));
     });
 
+    test('Blockade prevents opponents from passing or landing on it', () {
+      // Red token at step 3 (global path 2)
+      final redToken = TokenModel(
+        id: 0,
+        playerColor: PlayerColor.red,
+        tokenIndex: 0,
+        state: TokenState.path,
+        stepCount: 3,
+      );
+
+      // Yellow forms a blockade at global path 4 (2 yellow tokens)
+      final yellowToken1 = TokenModel(
+        id: 4,
+        playerColor: PlayerColor.yellow,
+        tokenIndex: 0,
+        state: TokenState.path,
+        stepCount: 31, // (26 + 30)%52 = 4
+      );
+      final yellowToken2 = TokenModel(
+        id: 5,
+        playerColor: PlayerColor.yellow,
+        tokenIndex: 1,
+        state: TokenState.path,
+        stepCount: 31, // global path 4
+      );
+
+      final allTokens = [redToken, yellowToken1, yellowToken2];
+
+      // Red rolls 2 -> tries to land on step 5 (global path 4 - Blockade!). Should be illegal.
+      final movesLandOnBlock = GameRules.getLegalMoves(
+        player: playerRed,
+        diceValue: 2,
+        allTokens: allTokens,
+        config: GameRulesConfig(enableBlockades: true),
+      );
+      expect(movesLandOnBlock.isEmpty, isTrue);
+
+      // Red rolls 3 -> tries to pass through step 5 to reach step 6 (global path 5). Should be illegal!
+      final movesPassThroughBlock = GameRules.getLegalMoves(
+        player: playerRed,
+        diceValue: 3,
+        allTokens: allTokens,
+        config: GameRulesConfig(enableBlockades: true),
+      );
+      expect(movesPassThroughBlock.isEmpty, isTrue);
+    });
+
     test('Overstepping final home cell (stepCount > 56) is illegal', () {
-      // Token at step 54 in home column
       final tokenNearHome = TokenModel(
         id: 0,
         playerColor: PlayerColor.red,
@@ -82,7 +126,6 @@ void main() {
         stepCount: 54,
       );
 
-      // Need exact roll of 2 to reach 56
       final movesFor3 = GameRules.getLegalMoves(
         player: playerRed,
         diceValue: 3, // 54 + 3 = 57 > 56 -> Overstep!
@@ -99,7 +142,6 @@ void main() {
     });
 
     test('Capture opponent token on non-safe cell', () {
-      // Red token moving to step 10 -> global path 9 (non-safe cell)
       final redToken = TokenModel(
         id: 0,
         playerColor: PlayerColor.red,
@@ -108,7 +150,6 @@ void main() {
         stepCount: 9,
       );
 
-      // Yellow token on global path 9
       final yellowToken = TokenModel(
         id: 4,
         playerColor: PlayerColor.yellow,
@@ -119,7 +160,7 @@ void main() {
 
       final captured = GameRules.getCapturedToken(
         movingToken: redToken,
-        targetStepCount: 10, // Moves to global path 9
+        targetStepCount: 10,
         allTokens: [redToken, yellowToken],
       );
 
@@ -128,7 +169,6 @@ void main() {
     });
 
     test('Safe star cell grants capture immunity', () {
-      // Red token moving to global path 8 (Safe Star Cell #8)
       final redToken = TokenModel(
         id: 0,
         playerColor: PlayerColor.red,
@@ -137,7 +177,6 @@ void main() {
         stepCount: 8,
       );
 
-      // Yellow token standing on global path 8
       final yellowToken = TokenModel(
         id: 4,
         playerColor: PlayerColor.yellow,
@@ -152,7 +191,7 @@ void main() {
         allTokens: [redToken, yellowToken],
       );
 
-      expect(captured, isNull); // Protected on safe cell!
+      expect(captured, isNull);
     });
   });
 
@@ -180,7 +219,6 @@ void main() {
         stepCount: 8,
       );
 
-      // Opponent at global index 9
       final opponent = TokenModel(
         id: 4,
         playerColor: PlayerColor.yellow,
@@ -189,7 +227,6 @@ void main() {
         stepCount: 36, // global index 9
       );
 
-      // Dice roll = 1. token2CanCapture moves 8 -> 9 (capturing opponent!)
       final legal = [token1, token2CanCapture];
 
       final selected = AIPlayer.selectBestMove(

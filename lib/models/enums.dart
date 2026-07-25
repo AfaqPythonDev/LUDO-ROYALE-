@@ -18,6 +18,7 @@ enum TokenState {
 }
 
 enum GamePhase {
+  startingRoll,
   waitingRoll,
   rolling,
   waitingMove,

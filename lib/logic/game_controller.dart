@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import '../core/audio.dart';
 import '../models/enums.dart';
+import '../models/game_rules_config.dart';
 import '../models/player.dart';
 import '../models/token.dart';
 import 'ai_player.dart';
@@ -12,6 +13,9 @@ import 'game_rules.dart';
 class GameController extends ChangeNotifier {
   final Random _random = Random();
   final AudioManager _audio = AudioManager();
+
+  // Rules Configuration
+  GameRulesConfig rulesConfig = GameRulesConfig();
 
   // State Variables
   List<PlayerModel> players = [];
@@ -24,7 +28,15 @@ class GameController extends ChangeNotifier {
   List<PlayerColor> rankings = [];
   String? toastMessage;
   TokenModel? animatingToken;
-  GridCell? activeHopPosition;
+  TokenModel? lastMovedToken;
+
+  // Turn Timer state
+  Timer? _turnTimer;
+  int turnSecondsRemaining = 0;
+
+  // Starting roll state
+  Map<PlayerColor, int> startingRolls = {};
+  int startingRollIndex = 0;
 
   // Selected player setup options
   int selectedPlayerCount = 4;
@@ -44,26 +56,32 @@ class GameController extends ChangeNotifier {
   PlayerModel get currentPlayer => players[currentTurnIndex];
   bool get isCurrentPlayerAI => currentPlayer.isComputer;
 
+  @override
+  void dispose() {
+    _turnTimer?.cancel();
+    super.dispose();
+  }
+
   // Initialize a new game based on setup configuration
   void initGame() {
+    _turnTimer?.cancel();
     players.clear();
     tokens.clear();
     rankings.clear();
+    startingRolls.clear();
     currentTurnIndex = 0;
+    startingRollIndex = 0;
     diceValue = 1;
     consecutiveSixes = 0;
-    phase = GamePhase.waitingRoll;
     toastMessage = null;
+    lastMovedToken = null;
 
     List<PlayerColor> activeColors = [];
     if (selectedPlayerCount == 2) {
-      // 2 Players -> Red (top-left) & Yellow (bottom-right)
       activeColors = [PlayerColor.red, PlayerColor.yellow];
     } else if (selectedPlayerCount == 3) {
-      // 3 Players -> Red, Green, Yellow
       activeColors = [PlayerColor.red, PlayerColor.green, PlayerColor.yellow];
     } else {
-      // 4 Players -> All
       activeColors = [PlayerColor.red, PlayerColor.green, PlayerColor.yellow, PlayerColor.blue];
     }
 
@@ -85,11 +103,19 @@ class GameController extends ChangeNotifier {
       }
     }
 
-    notifyListeners();
-
-    // If first player is computer, trigger AI turn after delay
-    if (currentPlayer.isComputer) {
-      _scheduleAITurn();
+    if (rulesConfig.highRollToStart) {
+      phase = GamePhase.startingRoll;
+      notifyListeners();
+      if (players[startingRollIndex].isComputer) {
+        _scheduleStartingRollAI();
+      }
+    } else {
+      phase = GamePhase.waitingRoll;
+      notifyListeners();
+      _startTurnTimer();
+      if (currentPlayer.isComputer) {
+        _scheduleAITurn();
+      }
     }
   }
 
@@ -106,10 +132,120 @@ class GameController extends ChangeNotifier {
     }
   }
 
+  // High-Roll Starting Phase Execution
+  Future<void> rollStartingDice() async {
+    if (phase != GamePhase.startingRoll) return;
+
+    final player = players[startingRollIndex];
+    _audio.playDiceRoll();
+
+    for (int i = 0; i < 5; i++) {
+      diceValue = _random.nextInt(6) + 1;
+      notifyListeners();
+      await Future.delayed(const Duration(milliseconds: 80));
+    }
+
+    diceValue = _random.nextInt(6) + 1;
+    player.startingRollValue = diceValue;
+    startingRolls[player.color] = diceValue;
+    notifyListeners();
+
+    await Future.delayed(const Duration(milliseconds: 600));
+
+    startingRollIndex++;
+    if (startingRollIndex < players.length) {
+      notifyListeners();
+      if (players[startingRollIndex].isComputer) {
+        _scheduleStartingRollAI();
+      }
+    } else {
+      // Determine highest roller
+      int highestRoll = -1;
+      int winnerIndex = 0;
+      for (int i = 0; i < players.length; i++) {
+        final val = players[i].startingRollValue ?? 0;
+        if (val > highestRoll) {
+          highestRoll = val;
+          winnerIndex = i;
+        }
+      }
+
+      currentTurnIndex = winnerIndex;
+      showToast("${currentPlayer.name} rolled $highestRoll & goes first! 🎲");
+      await Future.delayed(const Duration(milliseconds: 1400));
+
+      phase = GamePhase.waitingRoll;
+      notifyListeners();
+      _startTurnTimer();
+
+      if (currentPlayer.isComputer) {
+        _scheduleAITurn();
+      }
+    }
+  }
+
+  void _scheduleStartingRollAI() {
+    Timer(const Duration(milliseconds: 600), () {
+      if (phase == GamePhase.startingRoll) {
+        rollStartingDice();
+      }
+    });
+  }
+
+  // Turn Timer Management
+  void _startTurnTimer() {
+    _turnTimer?.cancel();
+    if (rulesConfig.turnTimeLimitSeconds <= 0 || currentPlayer.isComputer || phase == GamePhase.gameOver) {
+      turnSecondsRemaining = 0;
+      return;
+    }
+
+    turnSecondsRemaining = rulesConfig.turnTimeLimitSeconds;
+    notifyListeners();
+
+    _turnTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (turnSecondsRemaining > 0) {
+        turnSecondsRemaining--;
+        notifyListeners();
+      } else {
+        _turnTimer?.cancel();
+        _handleTurnTimeout();
+      }
+    });
+  }
+
+  void _resetTurnTimer() {
+    _turnTimer?.cancel();
+    turnSecondsRemaining = 0;
+  }
+
+  Future<void> _handleTurnTimeout() async {
+    showToast("Time's up! Turn passed ⏱️");
+    _audio.playDiceRoll();
+
+    if (phase == GamePhase.waitingRoll) {
+      await Future.delayed(const Duration(milliseconds: 600));
+      _nextTurn();
+    } else if (phase == GamePhase.waitingMove) {
+      final legal = GameRules.getLegalMoves(
+        player: currentPlayer,
+        diceValue: diceValue,
+        allTokens: tokens,
+        config: rulesConfig,
+      );
+      if (legal.isNotEmpty) {
+        await moveToken(legal.first);
+      } else {
+        _nextTurn();
+      }
+    }
+  }
+
   // Roll the dice
   Future<void> rollDice() async {
     if (phase != GamePhase.waitingRoll) return;
 
+    _resetTurnTimer();
     phase = GamePhase.rolling;
     notifyListeners();
 
@@ -129,8 +265,13 @@ class GameController extends ChangeNotifier {
     if (diceValue == 6) {
       consecutiveSixes++;
       if (consecutiveSixes == 3) {
-        // 3 consecutive 6s -> turn forfeited
-        showToast("Three 6s! Turn forfeited 😅");
+        // 3 consecutive 6s -> forfeit or send last token to base based on config
+        if (rulesConfig.threeSixesMode == ThreeSixesMode.returnLastTokenToBase && lastMovedToken != null && lastMovedToken!.playerColor == currentPlayer.color && !lastMovedToken!.isBase && !lastMovedToken!.isFinished) {
+          lastMovedToken!.resetToBase();
+          showToast("Three 6s! Token sent back to base 😅");
+        } else {
+          showToast("Three 6s! Turn forfeited 😅");
+        }
         consecutiveSixes = 0;
         await Future.delayed(const Duration(milliseconds: 1000));
         _nextTurn();
@@ -140,20 +281,22 @@ class GameController extends ChangeNotifier {
       consecutiveSixes = 0;
     }
 
-    // Calculate legal moves
+    // Calculate legal moves using GameRules with blockades configuration
     final legal = GameRules.getLegalMoves(
       player: currentPlayer,
       diceValue: diceValue,
       allTokens: tokens,
+      config: rulesConfig,
     );
 
     if (legal.isEmpty) {
       showToast("No legal moves!");
       await Future.delayed(const Duration(milliseconds: 900));
       if (diceValue == 6) {
-        // Gets extra roll on 6
+        // Extra roll on 6
         phase = GamePhase.waitingRoll;
         notifyListeners();
+        _startTurnTimer();
         if (currentPlayer.isComputer) _scheduleAITurn();
       } else {
         _nextTurn();
@@ -162,12 +305,13 @@ class GameController extends ChangeNotifier {
       // Auto-move single legal option
       phase = GamePhase.waitingMove;
       notifyListeners();
-      await Future.delayed(const Duration(milliseconds: 500));
+      await Future.delayed(const Duration(milliseconds: 400));
       await moveToken(legal.first);
     } else {
-      // Multiple legal moves
+      // Multiple legal moves available
       phase = GamePhase.waitingMove;
       notifyListeners();
+      _startTurnTimer();
 
       if (currentPlayer.isComputer) {
         await Future.delayed(const Duration(milliseconds: 600));
@@ -191,12 +335,15 @@ class GameController extends ChangeNotifier {
       player: currentPlayer,
       diceValue: diceValue,
       allTokens: tokens,
+      config: rulesConfig,
     );
 
     if (!legal.any((t) => t.id == token.id)) return;
 
+    _resetTurnTimer();
     phase = GamePhase.moving;
     animatingToken = token;
+    lastMovedToken = token;
     notifyListeners();
 
     int targetStep;
@@ -205,6 +352,7 @@ class GameController extends ChangeNotifier {
       token.state = TokenState.path;
       token.stepCount = 1;
       token.pathIndex = BoardPath.getGlobalPathIndex(token.playerColor, 1);
+      if (rulesConfig.enableScoring) currentPlayer.score += 1;
       _audio.playTokenMove();
       notifyListeners();
       await Future.delayed(const Duration(milliseconds: 200));
@@ -213,6 +361,8 @@ class GameController extends ChangeNotifier {
       int stepsToMove = diceValue;
       while (stepsToMove > 0) {
         token.stepCount++;
+        if (rulesConfig.enableScoring) currentPlayer.score += 1;
+
         if (token.stepCount > 51 && token.stepCount < 56) {
           token.state = TokenState.homeColumn;
         } else if (token.stepCount == 56) {
@@ -237,12 +387,14 @@ class GameController extends ChangeNotifier {
         movingToken: token,
         targetStepCount: token.stepCount,
         allTokens: tokens,
+        config: rulesConfig,
       );
       if (captured != null) {
         didCapture = true;
         _audio.playCapture();
         captured.resetToBase();
-        showToast("${captured.playerColor.name.toUpperCase()} token captured!");
+        if (rulesConfig.enableScoring) currentPlayer.score += 50; // Capture bonus points
+        showToast("${captured.playerColor.name.toUpperCase()} token captured! +50 pts");
         notifyListeners();
         await Future.delayed(const Duration(milliseconds: 400));
       }
@@ -253,7 +405,8 @@ class GameController extends ChangeNotifier {
     if (token.isFinished) {
       didReachHome = true;
       _audio.playTokenHome();
-      showToast("Token Home! 🎉");
+      if (rulesConfig.enableScoring) currentPlayer.score += 100; // Finish bonus points
+      showToast("Token Home! 🎉 +100 pts");
       notifyListeners();
     }
 
@@ -264,10 +417,8 @@ class GameController extends ChangeNotifier {
         currentPlayer.rank = rankings.length;
       }
 
-      // Check if game is over (only 1 player remains)
       int activeRemaining = players.where((p) => !p.isFinished).length;
       if (activeRemaining <= 1) {
-        // Automatically rank last player
         for (final p in players) {
           if (!p.isFinished) {
             rankings.add(p.color);
@@ -287,6 +438,7 @@ class GameController extends ChangeNotifier {
     if (extraRoll && !currentPlayer.isFinished) {
       phase = GamePhase.waitingRoll;
       notifyListeners();
+      _startTurnTimer();
       if (currentPlayer.isComputer) {
         _scheduleAITurn();
       }
@@ -296,9 +448,9 @@ class GameController extends ChangeNotifier {
   }
 
   void _nextTurn() {
+    _resetTurnTimer();
     consecutiveSixes = 0;
 
-    // Find next non-finished player
     int attempts = 0;
     do {
       currentTurnIndex = (currentTurnIndex + 1) % players.length;
@@ -307,6 +459,7 @@ class GameController extends ChangeNotifier {
 
     phase = GamePhase.waitingRoll;
     notifyListeners();
+    _startTurnTimer();
 
     if (currentPlayer.isComputer && phase != GamePhase.gameOver) {
       _scheduleAITurn();

@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../core/theme.dart';
 import '../logic/game_controller.dart';
 import '../models/enums.dart';
+import '../models/game_rules_config.dart';
 import '../widgets/gold_button.dart';
 import 'game_screen.dart';
 
@@ -40,8 +41,190 @@ class _SetupScreenState extends State<SetupScreen> {
     }
   }
 
+  void _showRulesDialog(BuildContext context) {
+    final controller = Provider.of<GameController>(context, listen: false);
+    final config = controller.rulesConfig;
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: AppTheme.surface,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            return Padding(
+              padding: const EdgeInsets.all(20.0),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: AppTheme.textSecondary.withOpacity(0.4),
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    const Row(
+                      children: [
+                        Icon(Icons.gavel_rounded, color: AppTheme.accent, size: 24),
+                        SizedBox(width: 10),
+                        Text(
+                          "Tournament & House Rules",
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Blockades Switch
+                    SwitchListTile(
+                      activeColor: AppTheme.accent,
+                      title: const Text("Blockades / Blocks (Tournament Rule)", style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+                      subtitle: const Text("2+ tokens of same color form an impassable block", style: TextStyle(color: AppTheme.textSecondary, fontSize: 12)),
+                      value: config.enableBlockades,
+                      onChanged: (val) {
+                        setModalState(() => config.enableBlockades = val);
+                        setState(() {});
+                      },
+                    ),
+                    const Divider(color: AppTheme.surfaceLight),
+
+                    // High-Roll Start Switch
+                    SwitchListTile(
+                      activeColor: AppTheme.accent,
+                      title: const Text("High Roll to Start First", style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+                      subtitle: const Text("Initial starting roll to decide turn order", style: TextStyle(color: AppTheme.textSecondary, fontSize: 12)),
+                      value: config.highRollToStart,
+                      onChanged: (val) {
+                        setModalState(() => config.highRollToStart = val);
+                        setState(() {});
+                      },
+                    ),
+                    const Divider(color: AppTheme.surfaceLight),
+
+                    // Colorblind Symbols Switch (Spec §5)
+                    SwitchListTile(
+                      activeColor: AppTheme.accent,
+                      title: const Text("Colorblind Accessibility Symbols", style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+                      subtitle: const Text("Display distinct geometric shapes on tokens (● ▲ ■ ★)", style: TextStyle(color: AppTheme.textSecondary, fontSize: 12)),
+                      value: config.enableColorblindSymbols,
+                      onChanged: (val) {
+                        setModalState(() => config.enableColorblindSymbols = val);
+                        setState(() {});
+                      },
+                    ),
+                    const Divider(color: AppTheme.surfaceLight),
+
+                    // Turn Timer Options
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                      child: Text("Turn Time Limit (Seconds)", style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+                    ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      children: [0, 15, 30].map((seconds) {
+                        final bool isSel = config.turnTimeLimitSeconds == seconds;
+                        return ChoiceChip(
+                          label: Text(seconds == 0 ? "Off" : "${seconds}s"),
+                          selected: isSel,
+                          selectedColor: AppTheme.accent,
+                          labelStyle: TextStyle(
+                            color: isSel ? Colors.black : Colors.white,
+                            fontWeight: FontWeight.bold,
+                          ),
+                          onSelected: (sel) {
+                            if (sel) {
+                              setModalState(() => config.turnTimeLimitSeconds = seconds);
+                              setState(() {});
+                            }
+                          },
+                        );
+                      }).toList(),
+                    ),
+                    const Divider(color: AppTheme.surfaceLight),
+
+                    // 3-Sixes Mode
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                      child: Text("Three 6s Penalty", style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+                    ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: ChoiceChip(
+                            label: const Text("Forfeit Turn", style: TextStyle(fontSize: 12)),
+                            selected: config.threeSixesMode == ThreeSixesMode.forfeitTurn,
+                            selectedColor: AppTheme.accent,
+                            labelStyle: TextStyle(
+                              color: config.threeSixesMode == ThreeSixesMode.forfeitTurn ? Colors.black : Colors.white,
+                              fontWeight: FontWeight.bold,
+                            ),
+                            onSelected: (sel) {
+                              if (sel) {
+                                setModalState(() => config.threeSixesMode = ThreeSixesMode.forfeitTurn);
+                                setState(() {});
+                              }
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: ChoiceChip(
+                            label: const Text("Return Token to Base", style: TextStyle(fontSize: 12)),
+                            selected: config.threeSixesMode == ThreeSixesMode.returnLastTokenToBase,
+                            selectedColor: AppTheme.accent,
+                            labelStyle: TextStyle(
+                              color: config.threeSixesMode == ThreeSixesMode.returnLastTokenToBase ? Colors.black : Colors.white,
+                              fontWeight: FontWeight.bold,
+                            ),
+                            onSelected: (sel) {
+                              if (sel) {
+                                setModalState(() => config.threeSixesMode = ThreeSixesMode.returnLastTokenToBase);
+                                setState(() {});
+                              }
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                    const Divider(color: AppTheme.surfaceLight),
+
+                    // Point Scoring System Switch
+                    SwitchListTile(
+                      activeColor: AppTheme.accent,
+                      title: const Text("Professional Points & Scoring", style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+                      subtitle: const Text("Earn points for steps, captures (+50), and home finishes (+100)", style: TextStyle(color: AppTheme.textSecondary, fontSize: 12)),
+                      value: config.enableScoring,
+                      onChanged: (val) {
+                        setModalState(() => config.enableScoring = val);
+                        setState(() {});
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
   void _startGame() {
-    // Check at least 1 human player exists
     bool hasHuman = _activeColors.any((c) => _playerTypes[c] == PlayerType.human);
     if (!hasHuman) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -164,7 +347,39 @@ class _SetupScreenState extends State<SetupScreen> {
                 ),
               ),
 
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
+
+              // Rules & Tournament Settings Quick Bar
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20.0),
+                child: InkWell(
+                  onTap: () => _showRulesDialog(context),
+                  borderRadius: BorderRadius.circular(16),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: AppTheme.surface,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: AppTheme.accent.withOpacity(0.5)),
+                    ),
+                    child: const Row(
+                      children: [
+                        Icon(Icons.tune_rounded, color: AppTheme.accent, size: 20),
+                        SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            "Game & House Rules Settings",
+                            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                          ),
+                        ),
+                        Icon(Icons.arrow_forward_ios_rounded, color: AppTheme.accent, size: 14),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 16),
 
               // Dynamic List of Active Player Slots
               Expanded(
@@ -186,7 +401,6 @@ class _SetupScreenState extends State<SetupScreen> {
                       ),
                       child: Row(
                         children: [
-                          // Color Chip Icon
                           Container(
                             width: 38,
                             height: 38,
@@ -204,8 +418,6 @@ class _SetupScreenState extends State<SetupScreen> {
                             ),
                           ),
                           const SizedBox(width: 14),
-
-                          // Player Name TextField
                           Expanded(
                             child: TextField(
                               controller: _nameControllers[color],
@@ -218,8 +430,6 @@ class _SetupScreenState extends State<SetupScreen> {
                               ),
                             ),
                           ),
-
-                          // Human / Computer Segmented Toggle
                           Container(
                             decoration: BoxDecoration(
                               color: AppTheme.surfaceLight,

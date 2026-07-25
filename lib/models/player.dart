@@ -5,12 +5,16 @@ class PlayerModel {
   String name;
   PlayerType type;
   int? rank;
+  int score;
+  int? startingRollValue;
 
   PlayerModel({
     required this.color,
     required this.name,
     this.type = PlayerType.human,
     this.rank,
+    this.score = 0,
+    this.startingRollValue,
   });
 
   bool get isHuman => type == PlayerType.human;
@@ -35,12 +39,16 @@ class PlayerModel {
     String? name,
     PlayerType? type,
     int? rank,
+    int? score,
+    int? startingRollValue,
   }) {
     return PlayerModel(
       color: color,
       name: name ?? this.name,
       type: type ?? this.type,
       rank: rank ?? this.rank,
+      score: score ?? this.score,
+      startingRollValue: startingRollValue ?? this.startingRollValue,
     );
   }
 }

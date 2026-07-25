@@ -8,6 +8,7 @@ class PlayerCard extends StatefulWidget {
   final bool isAI;
   final bool isActiveTurn;
   final int finishedTokens;
+  final int score;
   final Widget? diceWidget;
   final bool alignRight; // true for top-right and bottom-right corners
 
@@ -18,6 +19,7 @@ class PlayerCard extends StatefulWidget {
     this.isAI = false,
     this.isActiveTurn = false,
     this.finishedTokens = 0,
+    this.score = 0,
     this.diceWidget,
     this.alignRight = false,
   });
@@ -58,7 +60,7 @@ class _PlayerCardState extends State<PlayerCard> with SingleTickerProviderStateM
       builder: (context, child) {
         final double blurRadius = widget.isActiveTurn ? _glowAnimation.value : 4.0;
 
-        // Player Info section (Avatar Pin + Name + Home Dots)
+        // Player Info section (Avatar Pin + Name + Home Dots & Score)
         final infoSection = Expanded(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4.0),
@@ -89,22 +91,37 @@ class _PlayerCardState extends State<PlayerCard> with SingleTickerProviderStateM
                 ),
                 const SizedBox(width: 6),
 
-                // Player Name & Finished Tokens
+                // Player Name & Finished Tokens + Score
                 Flexible(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        widget.playerName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: widget.isActiveTurn ? Colors.white : AppTheme.textSecondary,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 12,
-                        ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              widget.playerName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: widget.isActiveTurn ? Colors.white : AppTheme.textSecondary,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 11,
+                              ),
+                            ),
+                          ),
+                          if (widget.score > 0)
+                            Text(
+                              "${widget.score}p",
+                              style: const TextStyle(
+                                color: AppTheme.accent,
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                        ],
                       ),
                       const SizedBox(height: 2),
                       Row(

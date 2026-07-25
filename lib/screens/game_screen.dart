@@ -83,7 +83,7 @@ class _GameScreenState extends State<GameScreen> {
     );
   }
 
-  Widget _buildCornerSlot(GameController controller, PlayerColor color, {required bool alignRight}) {
+  Widget _buildCornerSlot(GameController controller, PlayerColor color, {required bool alignRight, required double cellSize}) {
     PlayerModel? player;
     for (final p in controller.players) {
       if (p.color == color) {
@@ -102,8 +102,11 @@ class _GameScreenState extends State<GameScreen> {
     final bool isRollable = controller.phase == GamePhase.waitingRoll && !controller.currentPlayer.isComputer;
     final bool isRolling = controller.phase == GamePhase.rolling;
 
+    // Spec §3: Dice face size = 2.2 * CELL (~55 dp)
+    final double diceSize = max(2.2 * cellSize, 42.0);
+
     Widget? diceWidget;
-    if (isActiveTurn) {
+    if (isActiveTurn && controller.phase != GamePhase.startingRoll) {
       diceWidget = AnimatedSwitcher(
         duration: const Duration(milliseconds: 250),
         transitionBuilder: (child, anim) => ScaleTransition(scale: anim, child: child),
@@ -113,7 +116,7 @@ class _GameScreenState extends State<GameScreen> {
           playerColor: color,
           isRollable: isRollable,
           isRolling: isRolling,
-          size: 42.0,
+          size: diceSize,
           onTap: () => controller.rollDice(),
         ),
       );
@@ -125,6 +128,7 @@ class _GameScreenState extends State<GameScreen> {
       isAI: player.isComputer,
       isActiveTurn: isActiveTurn,
       finishedTokens: finishedTokens,
+      score: player.score,
       diceWidget: diceWidget,
       alignRight: alignRight,
     );
@@ -134,7 +138,6 @@ class _GameScreenState extends State<GameScreen> {
   Widget build(BuildContext context) {
     return Consumer<GameController>(
       builder: (context, controller, child) {
-        // Navigate to results screen on game over
         if (controller.phase == GamePhase.gameOver) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             Navigator.of(context).pushReplacement(
@@ -143,9 +146,21 @@ class _GameScreenState extends State<GameScreen> {
           });
         }
 
-        final double screenWidth = MediaQuery.of(context).size.width;
-        final double boardSize = screenWidth - 32.0;
-        final double cellSize = boardSize / 15.0;
+        // Spec §1: Dynamic Board Sizing Formula
+        // padding = 12; available = min(screenW - 24, screenH - topPanel - bottomPanel); cap at 600dp on tablets
+        final double screenW = MediaQuery.of(context).size.width;
+        final double screenH = MediaQuery.of(context).size.height;
+        final double safeTop = MediaQuery.of(context).padding.top;
+        final double safeBottom = MediaQuery.of(context).padding.bottom;
+        const double padding = 12.0;
+
+        final double availableW = screenW - (padding * 2);
+        final double availableH = screenH - safeTop - safeBottom - 210.0; // Subtract panels & header space
+        final double rawBoardSize = min(availableW, availableH);
+
+        // Cap board at 600 dp on tablets (Spec §1)
+        final double boardSize = min(rawBoardSize, 600.0).floorToDouble();
+        final double cellSize = boardSize / 15.0; // CELL = BOARD / 15
 
         final activeColors = controller.players.map((p) => p.color).toList();
         final currentPlayer = controller.currentPlayer;
@@ -175,9 +190,9 @@ class _GameScreenState extends State<GameScreen> {
               child: SafeArea(
                 child: Column(
                   children: [
-                    // Top Bar Header: Pause (Left), Royale Title (Center), Sound Toggle (Right)
+                    // Top Bar Header
                     Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+                      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
@@ -225,23 +240,94 @@ class _GameScreenState extends State<GameScreen> {
                       ),
                     ),
 
+                    // Turn Timer Progress Bar
+                    if (controller.turnSecondsRemaining > 0 && controller.rulesConfig.turnTimeLimitSeconds > 0)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 2.0),
+                        child: Column(
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Icon(Icons.timer_rounded, color: AppTheme.accent, size: 14),
+                                const SizedBox(width: 4),
+                                Text(
+                                  "${controller.turnSecondsRemaining}s",
+                                  style: const TextStyle(
+                                    color: AppTheme.accent,
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 2),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(4),
+                              child: LinearProgressIndicator(
+                                value: controller.turnSecondsRemaining / controller.rulesConfig.turnTimeLimitSeconds,
+                                backgroundColor: AppTheme.surfaceLight,
+                                valueColor: AlwaysStoppedAnimation<Color>(
+                                  controller.turnSecondsRemaining <= 5 ? Colors.redAccent : AppTheme.accent,
+                                ),
+                                minHeight: 4,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                    // High Roll Starting Phase Banner
+                    if (controller.phase == GamePhase.startingRoll)
+                      Container(
+                        margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: AppTheme.surface,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: AppTheme.accent, width: 1.5),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.casino_rounded, color: AppTheme.accent, size: 22),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                "High-Roll: ${controller.players[controller.startingRollIndex].name}'s turn",
+                                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
+                              ),
+                            ),
+                            if (!controller.players[controller.startingRollIndex].isComputer)
+                              ElevatedButton(
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: AppTheme.accent,
+                                  foregroundColor: Colors.black,
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                ),
+                                onPressed: () => controller.rollStartingDice(),
+                                child: const Text("ROLL", style: TextStyle(fontWeight: FontWeight.bold)),
+                              ),
+                          ],
+                        ),
+                      ),
+
                     const Spacer(),
 
                     // Top Player Row: Red (Top-Left) & Green (Top-Right)
                     Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 6.0),
+                      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          _buildCornerSlot(controller, PlayerColor.red, alignRight: false),
-                          _buildCornerSlot(controller, PlayerColor.green, alignRight: true),
+                          _buildCornerSlot(controller, PlayerColor.red, alignRight: false, cellSize: cellSize),
+                          _buildCornerSlot(controller, PlayerColor.green, alignRight: true, cellSize: cellSize),
                         ],
                       ),
                     ),
 
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 4),
 
-                    // Centered Square 15x15 Ludo Board
+                    // Centered Runtime-Scaled 15x15 Ludo Board
                     Center(
                       child: Container(
                         width: boardSize,
@@ -258,13 +344,12 @@ class _GameScreenState extends State<GameScreen> {
                         ),
                         child: Stack(
                           children: [
-                            // CustomPainter Board Base
                             CustomPaint(
                               size: Size(boardSize, boardSize),
                               painter: BoardPainter(activeColors: activeColors),
                             ),
 
-                            // Render Tokens on top of board
+                            // Render Tokens on top of board with Spec §3 proportions & 48dp hit targets
                             ...cellTokenMap.entries.expand((entry) {
                               final cell = entry.key;
                               final tokensOnCell = entry.value;
@@ -275,30 +360,42 @@ class _GameScreenState extends State<GameScreen> {
                                     token.playerColor == currentPlayer.color &&
                                     !currentPlayer.isComputer;
 
-                                // Offset multiple stacked tokens slightly
+                                // Spec §3 Sizing ratios:
+                                // Single token: 0.72 * CELL (0.85 in base); Stacked: 0.6 * CELL, offset 0.15 * CELL
+                                double tokenDiameter;
                                 double offsetX = 0;
                                 double offsetY = 0;
+
                                 if (tokensOnCell.length > 1) {
+                                  tokenDiameter = cellSize * 0.60;
                                   double angle = (2 * pi / tokensOnCell.length) * idx;
-                                  offsetX = cos(angle) * (cellSize * 0.18);
-                                  offsetY = sin(angle) * (cellSize * 0.18);
+                                  offsetX = cos(angle) * (cellSize * 0.15);
+                                  offsetY = sin(angle) * (cellSize * 0.15);
+                                } else if (token.isBase) {
+                                  tokenDiameter = cellSize * 0.85;
+                                } else {
+                                  tokenDiameter = cellSize * 0.72;
                                 }
 
-                                final double left = (cell.col * cellSize) + (cellSize * 0.05) + offsetX;
-                                final double top = (cell.row * cellSize) + (cellSize * 0.05) + offsetY;
-                                final double tokenSize = cellSize * 0.9;
+                                // Center token on cell
+                                final double cellCenterX = (cell.col + 0.5) * cellSize + offsetX;
+                                final double cellCenterY = (cell.row + 0.5) * cellSize + offsetY;
 
-                                return AnimatedPositioned(
-                                  duration: const Duration(milliseconds: 120),
-                                  curve: Curves.easeInOut,
-                                  left: left,
-                                  top: top,
-                                  width: tokenSize,
-                                  height: tokenSize,
+                                // Invisible minimum 48x48 touch hit box centered on token (Spec §3)
+                                const double hitBoxSize = 48.0;
+                                final double hitBoxLeft = cellCenterX - (hitBoxSize / 2.0);
+                                final double hitBoxTop = cellCenterY - (hitBoxSize / 2.0);
+
+                                return Positioned(
+                                  left: hitBoxLeft,
+                                  top: hitBoxTop,
+                                  width: hitBoxSize,
+                                  height: hitBoxSize,
                                   child: TokenWidget(
                                     color: token.playerColor,
                                     isMovable: isMovable,
-                                    stackCount: tokensOnCell.length > 2 ? tokensOnCell.length : 1,
+                                    stackCount: tokensOnCell.length > 1 ? tokensOnCell.length : 1,
+                                    enableColorblindSymbols: controller.rulesConfig.enableColorblindSymbols,
                                     onTap: isMovable ? () => controller.moveToken(token) : null,
                                   ),
                                 );
@@ -309,16 +406,16 @@ class _GameScreenState extends State<GameScreen> {
                       ),
                     ),
 
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 4),
 
                     // Bottom Player Row: Blue (Bottom-Left) & Yellow (Bottom-Right)
                     Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 6.0),
+                      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          _buildCornerSlot(controller, PlayerColor.blue, alignRight: false),
-                          _buildCornerSlot(controller, PlayerColor.yellow, alignRight: true),
+                          _buildCornerSlot(controller, PlayerColor.blue, alignRight: false, cellSize: cellSize),
+                          _buildCornerSlot(controller, PlayerColor.yellow, alignRight: true, cellSize: cellSize),
                         ],
                       ),
                     ),
