@@ -19,18 +19,17 @@ class AudioManager {
 
     try {
       // Configure low-latency audio context for Android and iOS
-      await AudioPlayer.global.setAudioContext(const AudioContext(
-        android: AudioContextAndroid(
-          isContentTypeFlagsRequired: false,
+      await AudioPlayer.global.setAudioContext(AudioContext(
+        android: const AudioContextAndroid(
           stayAwake: false,
           contentType: AndroidContentType.sonification,
           usageType: AndroidUsageType.game,
           audioFocus: AndroidAudioFocus.none,
           audioMode: AndroidAudioMode.normal,
         ),
-        iOS: AudioContextIOS(
+        iOS: const AudioContextIOS(
           category: AVAudioSessionCategory.ambient,
-          options: [AVAudioSessionOptions.mixWithOthers],
+          options: {AVAudioSessionOptions.mixWithOthers},
         ),
       ));
 
