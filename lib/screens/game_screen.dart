@@ -5,6 +5,7 @@ import '../core/prefs.dart';
 import '../core/theme.dart';
 import '../logic/board_path.dart';
 import '../logic/game_controller.dart';
+import '../logic/game_rules.dart';
 import '../models/enums.dart';
 import '../models/player.dart';
 import '../models/token.dart';
