@@ -165,17 +165,27 @@ class _GameScreenState extends State<GameScreen> {
         final activeColors = controller.players.map((p) => p.color).toList();
         final currentPlayer = controller.currentPlayer;
 
-        // Group tokens by cell position to handle stacking
-        final Map<GridCell, List<TokenModel>> cellTokenMap = {};
+        // Group stationary tokens (excluding animatingToken) by cell position for stable stacking
+        final Map<GridCell, List<TokenModel>> stationaryCellMap = {};
         for (final token in controller.tokens) {
+          if (token == controller.animatingToken) continue;
           final cell = BoardPath.getCellPosition(
             token.playerColor,
             token.state,
             token.stepCount,
             token.tokenIndex,
           );
-          cellTokenMap.putIfAbsent(cell, () => []).add(token);
+          stationaryCellMap.putIfAbsent(cell, () => []).add(token);
         }
+
+        // Sort stationary tokens on each cell deterministically so layout slots remain fixed
+        stationaryCellMap.forEach((cell, tokenList) {
+          tokenList.sort((a, b) {
+            int cmp = a.playerColor.index.compareTo(b.playerColor.index);
+            if (cmp != 0) return cmp;
+            return a.tokenIndex.compareTo(b.tokenIndex);
+          });
+        });
 
         return WillPopScope(
           onWillPop: () async {
@@ -349,8 +359,8 @@ class _GameScreenState extends State<GameScreen> {
                               painter: BoardPainter(activeColors: activeColors),
                             ),
 
-                            // Render Tokens on top of board with Spec §3 proportions & 48dp hit targets
-                            ...cellTokenMap.entries.expand((entry) {
+                            // Render Stationary Tokens (stable positions, no shuffling when opponent passes)
+                            ...stationaryCellMap.entries.expand((entry) {
                               final cell = entry.key;
                               final tokensOnCell = entry.value;
 
@@ -360,33 +370,26 @@ class _GameScreenState extends State<GameScreen> {
                                     token.playerColor == currentPlayer.color &&
                                     !currentPlayer.isComputer;
 
-                                // Spec §3 Sizing ratios:
-                                // Single token: 0.72 * CELL (0.85 in base); Stacked: 0.6 * CELL, offset 0.15 * CELL
-                                double tokenDiameter;
                                 double offsetX = 0;
                                 double offsetY = 0;
 
                                 if (tokensOnCell.length > 1) {
-                                  tokenDiameter = cellSize * 0.60;
                                   double angle = (2 * pi / tokensOnCell.length) * idx;
                                   offsetX = cos(angle) * (cellSize * 0.15);
                                   offsetY = sin(angle) * (cellSize * 0.15);
-                                } else if (token.isBase) {
-                                  tokenDiameter = cellSize * 0.85;
-                                } else {
-                                  tokenDiameter = cellSize * 0.72;
                                 }
 
-                                // Center token on cell
                                 final double cellCenterX = (cell.col + 0.5) * cellSize + offsetX;
                                 final double cellCenterY = (cell.row + 0.5) * cellSize + offsetY;
 
-                                // Invisible minimum 48x48 touch hit box centered on token (Spec §3)
                                 const double hitBoxSize = 48.0;
                                 final double hitBoxLeft = cellCenterX - (hitBoxSize / 2.0);
                                 final double hitBoxTop = cellCenterY - (hitBoxSize / 2.0);
 
-                                return Positioned(
+                                return AnimatedPositioned(
+                                  key: ValueKey("token_${token.id}"),
+                                  duration: const Duration(milliseconds: 100),
+                                  curve: Curves.easeInOut,
                                   left: hitBoxLeft,
                                   top: hitBoxTop,
                                   width: hitBoxSize,
@@ -401,6 +404,42 @@ class _GameScreenState extends State<GameScreen> {
                                 );
                               });
                             }),
+
+                            // Render Active Animating Token on top layer (glides smoothly over resting tokens)
+                            if (controller.animatingToken != null) ...[
+                              () {
+                                final token = controller.animatingToken!;
+                                final cell = BoardPath.getCellPosition(
+                                  token.playerColor,
+                                  token.state,
+                                  token.stepCount,
+                                  token.tokenIndex,
+                                );
+
+                                final double cellCenterX = (cell.col + 0.5) * cellSize;
+                                final double cellCenterY = (cell.row + 0.5) * cellSize;
+
+                                const double hitBoxSize = 48.0;
+                                final double hitBoxLeft = cellCenterX - (hitBoxSize / 2.0);
+                                final double hitBoxTop = cellCenterY - (hitBoxSize / 2.0);
+
+                                return AnimatedPositioned(
+                                  key: ValueKey("token_${token.id}"),
+                                  duration: const Duration(milliseconds: 100),
+                                  curve: Curves.easeInOut,
+                                  left: hitBoxLeft,
+                                  top: hitBoxTop,
+                                  width: hitBoxSize,
+                                  height: hitBoxSize,
+                                  child: TokenWidget(
+                                    color: token.playerColor,
+                                    isMovable: false,
+                                    stackCount: 1,
+                                    enableColorblindSymbols: controller.rulesConfig.enableColorblindSymbols,
+                                  ),
+                                );
+                              }(),
+                            ],
                           ],
                         ),
                       ),
